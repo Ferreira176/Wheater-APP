@@ -36,7 +36,13 @@
           }
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "A Wheater App usa a tua localização para mostrar a previsão da localidade IPMA mais próxima."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
