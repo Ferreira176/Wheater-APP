@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import type { Location } from '@/api/ipma.types';
+import { PlaceCard } from '@/components/PlaceCard';
 import { useActiveLocation } from '@/state/LocationContext';
 import { useSettings } from '@/state/SettingsContext';
 import { FONTS } from '@/theme/fonts';
@@ -19,6 +20,7 @@ export default function Places() {
   const { theme } = useSettings();
   const { locations, location, mode, gpsStatus, gpsDistanceKm, saved, followGps, choose, toggleSaved } = useActiveLocation();
   const [query, setQuery] = useState('');
+  const search = useRef<React.ComponentRef<typeof TextInput>>(null);
   const q = normalize(query.trim());
   const results = useMemo(
     () => (q ? locations.filter((l) => normalize(l.name).includes(q)).slice(0, 60) : []),
@@ -53,9 +55,10 @@ export default function Places() {
             <Line x1={15} y1={15} x2={21} y2={21} stroke={theme.muted} strokeWidth={2.2} strokeLinecap="round" />
           </Svg>
           <TextInput
+            ref={search}
             value={query}
             onChangeText={setQuery}
-            placeholder="Procurar concelho"
+            placeholder="Procurar concelho para guardar"
             placeholderTextColor={theme.muted}
             autoCorrect={false}
             style={{ flex: 1, fontFamily: FONTS.body, fontSize: 17, color: theme.ink, paddingVertical: 14, paddingLeft: 12 }}
@@ -123,6 +126,17 @@ export default function Places() {
                     {gpsSubtitle}
                   </Text>
                 </View>
+                {mode === 'gps' && gpsStatus === 'ready' && !saved.some((p) => p.id === location.id) ? (
+                  <Pressable
+                    onPress={() => toggleSaved(location)}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Guardar ${location.name}`}
+                    style={{ borderWidth: 1.5, borderColor: theme.onInk, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
+                  >
+                    <Text style={{ fontFamily: FONTS.semibold, fontSize: 13, color: theme.onInk }}>+ Guardar</Text>
+                  </Pressable>
+                ) : null}
               </Pressable>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 28, marginBottom: 8 }}>
                 <Text style={{ fontFamily: FONTS.mono, fontSize: 13, letterSpacing: 2, color: theme.muted }}>LUGARES GUARDADOS</Text>
@@ -130,14 +144,30 @@ export default function Places() {
               </View>
             </>
           }
-          ListEmptyComponent={<Hint text="Ainda não guardaste nenhum lugar. Procura um concelho acima e toca em + para o guardar." />}
+          ListEmptyComponent={<Hint text="Ainda não guardaste nenhum lugar. Procura um concelho e toca em + para o guardar." />}
+          ListFooterComponent={
+            <Pressable
+              onPress={() => search.current?.focus()}
+              accessibilityRole="button"
+              style={{
+                marginTop: 6,
+                borderRadius: 24,
+                borderWidth: 1.5,
+                borderStyle: 'dashed',
+                borderColor: theme.line,
+                paddingVertical: 18,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontFamily: FONTS.semibold, fontSize: 16, color: theme.ink }}>+ Adicionar lugar</Text>
+            </Pressable>
+          }
           renderItem={({ item }) => (
-            <PlaceRow
+            <PlaceCard
               place={item}
               selected={mode === 'fixed' && item.id === location.id}
               onPress={() => pickAndBack(item)}
-              action="remove"
-              onAction={() => toggleSaved(item)}
+              onRemove={() => toggleSaved(item)}
             />
           )}
         />
@@ -167,15 +197,13 @@ function Hint({ text }: { text: string }) {
 
 function PlaceRow({
   place,
-  selected,
   onPress,
   action,
   onAction,
 }: {
   place: Location;
-  selected?: boolean;
   onPress: () => void;
-  action: 'add' | 'saved' | 'remove';
+  action: 'add' | 'saved';
   onAction: () => void;
 }) {
   const { theme } = useSettings();
@@ -183,24 +211,20 @@ function PlaceRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
       style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.line }}
     >
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: FONTS.semibold, fontSize: 18, color: theme.ink }}>{place.name}</Text>
         {place.region ? <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: theme.muted }}>{place.region}</Text> : null}
       </View>
-      {selected ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginRight: 14 }} /> : null}
       <Pressable
         onPress={onAction}
         hitSlop={10}
         accessibilityRole="button"
-        accessibilityLabel={action === 'remove' ? `Remover ${place.name}` : action === 'saved' ? `${place.name} guardado` : `Guardar ${place.name}`}
+        accessibilityLabel={action === 'saved' ? `Remover ${place.name} dos guardados` : `Guardar ${place.name}`}
       >
         <Svg width={22} height={22} viewBox="0 0 24 24">
-          {action === 'remove' ? (
-            <Path d="M6 6 L18 18 M18 6 L6 18" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" />
-          ) : action === 'saved' ? (
+          {action === 'saved' ? (
             <Path d="M5 12.5 L10 17 L19 7" stroke={theme.ink} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           ) : (
             <Path d="M12 5 V19 M5 12 H19" stroke={theme.ink} strokeWidth={2.2} strokeLinecap="round" />
