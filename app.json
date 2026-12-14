@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Wheater App",
+    "name": "BestTempo",
     "slug": "wheater-app",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "wheaterapp",
@@ -12,14 +12,14 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F5F5F2",
+        "backgroundColor": "#F4F4F5",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ferreira176.wheaterapp",
-      "versionCode": 1,
+      "versionCode": 2,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
@@ -34,9 +34,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F5F5F2",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76,
+          "imageWidth": 140,
           "dark": {
             "backgroundColor": "#111214"
           }
@@ -46,7 +46,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "A Wheater App usa a tua localização para mostrar a previsão da localidade IPMA mais próxima."
+          "locationWhenInUsePermission": "A BestTempo usa a tua localização para mostrar a previsão da localidade IPMA mais próxima."
         }
       ],
       [

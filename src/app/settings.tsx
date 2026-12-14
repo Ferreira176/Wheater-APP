@@ -60,7 +60,7 @@ export default function SettingsScreen() {
           />
           <Divider />
           <View style={{ padding: 18 }}>
-            <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>Wheater App</Text>
+            <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>BestTempo</Text>
             <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: theme.muted, marginTop: 2 }}>
               Previsão do IPMA, com complementos do Open-Meteo, atualizada de 30 em 30 minutos.
             </Text>

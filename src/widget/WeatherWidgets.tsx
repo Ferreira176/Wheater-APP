@@ -78,7 +78,7 @@ function NoData({ theme }: { theme: Theme }) {
 
 /** Pequeno (2×2): lugar, ícone, temperatura, condição e máx/mín. */
 export function NowWidget({ bundle, location, gps, theme, now }: WidgetProps) {
-  const label = `Wheater App, ${location.name}`;
+  const label = `BestTempo, ${location.name}`;
   if (!bundle) {
     return (
       <Frame theme={theme} label={label}>
@@ -158,7 +158,7 @@ export function HoursWidget(props: WidgetProps) {
   const { bundle, theme, location, now } = props;
   if (!bundle) {
     return (
-      <Frame theme={theme} label={`Wheater App, ${location.name}`}>
+      <Frame theme={theme} label={`BestTempo, ${location.name}`}>
         <Place theme={theme} location={location} gps={props.gps} />
         <NoData theme={theme} />
       </Frame>
@@ -166,7 +166,7 @@ export function HoursWidget(props: WidgetProps) {
   }
   const hours: HourlyForecast[] = bundle.hourly.filter((_, i) => i > 0 && i % 2 === 0).slice(0, 6);
   return (
-    <Frame theme={theme} label={`Wheater App, ${location.name}, próximas horas`}>
+    <Frame theme={theme} label={`BestTempo, ${location.name}, próximas horas`}>
       <WideHeader {...props} bundle={bundle} />
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', marginTop: 6 }}>
         {hours.map((h) => {
@@ -192,7 +192,7 @@ export function WeekWidget(props: WidgetProps) {
   const { bundle, theme, location, now } = props;
   if (!bundle) {
     return (
-      <Frame theme={theme} label={`Wheater App, ${location.name}`}>
+      <Frame theme={theme} label={`BestTempo, ${location.name}`}>
         <Place theme={theme} location={location} gps={props.gps} />
         <NoData theme={theme} />
       </Frame>
@@ -200,7 +200,7 @@ export function WeekWidget(props: WidgetProps) {
   }
   const days = bundle.daily.slice(0, 5);
   return (
-    <Frame theme={theme} label={`Wheater App, ${location.name}, próximos dias`}>
+    <Frame theme={theme} label={`BestTempo, ${location.name}, próximos dias`}>
       <WideHeader {...props} bundle={bundle} />
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', marginTop: 6 }}>
         {days.map((d, i) => (
