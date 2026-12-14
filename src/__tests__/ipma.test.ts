@@ -5,6 +5,7 @@ import { clearMemoryCache } from '@/api/cache';
 import {
   activeWarnings,
   getForecastBundle,
+  getLocations,
   IpmaError,
   LISBOA,
   nextHours,
@@ -19,6 +20,7 @@ import {
 
 import aggregate from './fixtures/aggregate-lisboa.json';
 import daily from './fixtures/daily-lisboa.json';
+import locationsAll from './fixtures/locations-all.json';
 import locations from './fixtures/locations.json';
 import observations from './fixtures/observations.json';
 import stations from './fixtures/stations.json';
@@ -43,6 +45,14 @@ test('normalizeLocations ignora entradas inválidas e ordena por nome', () => {
   const result = normalizeLocations(locations);
   expect(result.map((l) => l.name)).toEqual(['Aveiro', 'Beja', 'Lisboa']);
   expect(result[2]).toEqual(LISBOA);
+});
+
+test('normalizeLocations aceita a lista de concelhos (array), tira repetidos e marca as ilhas', () => {
+  const result = normalizeLocations(locationsAll);
+  expect(result.map((l) => l.name)).toEqual(['Calheta', 'Lisboa', 'Seixal']);
+  expect(result[0].region).toBe('Madeira');
+  expect(result[2]).toMatchObject({ id: 1151000, warningArea: 'STB' });
+  expect(result[2].region).toBeUndefined();
 });
 
 test('normalizeDaily converte texto em números', () => {
@@ -173,6 +183,16 @@ describe('getForecastBundle', () => {
     failing = ['/open-data/observation/meteorology/stations/observations.json'];
     const bundle = await getForecastBundle(LISBOA, NOW);
     expect(bundle.current).toMatchObject({ temperature: 12.4, source: 'forecast' });
+  });
+
+  test('getLocations usa a lista de concelhos e, se falhar, as capitais de distrito', async () => {
+    responses['/public-data/forecast/locations.json'] = locationsAll;
+    responses['/open-data/distrits-islands.json'] = locations;
+    expect((await getLocations()).map((l) => l.name)).toContain('Seixal');
+    clearMemoryCache();
+    await AsyncStorage.clear();
+    failing = ['/public-data/forecast/locations.json'];
+    expect((await getLocations()).map((l) => l.name)).toEqual(['Aveiro', 'Beja', 'Lisboa']);
   });
 
   test('só falha se nem a previsão diária responder', async () => {

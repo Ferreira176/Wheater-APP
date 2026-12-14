@@ -60,6 +60,7 @@ export default function Locations() {
         renderItem={({ item }) => (
           <Row
             title={item.name}
+            subtitle={item.region}
             selected={mode === 'fixed' && item.id === location.id}
             onPress={() => {
               choose(item);

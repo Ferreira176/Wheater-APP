@@ -124,13 +124,18 @@ function utcDate(value: string): Date | null {
 
 export function normalizeLocations(raw: RawLocationsResponse): Location[] {
   const out: Location[] = [];
-  for (const item of raw?.data ?? []) {
+  const seen = new Set<number>();
+  const items = Array.isArray(raw) ? raw : (raw?.data ?? []);
+  for (const item of items) {
     const id = num(item?.globalIdLocal);
     const latitude = num(item?.latitude);
     const longitude = num(item?.longitude);
     const name = str(item?.local);
-    if (id === null || latitude === null || longitude === null || !name) continue;
-    out.push({ id, name, latitude, longitude, warningArea: str(item.idAreaAviso) });
+    if (id === null || latitude === null || longitude === null || !name || seen.has(id)) continue;
+    seen.add(id);
+    const regionId = num(item.idRegiao);
+    const region = regionId === 2 ? 'Madeira' : regionId === 3 ? 'Açores' : undefined;
+    out.push({ id, name, latitude, longitude, warningArea: str(item.idAreaAviso), ...(region ? { region } : {}) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'pt'));
 }
@@ -319,7 +324,18 @@ export function uvByDate(raw: RawUvResponse, locationId: number): Map<string, nu
 // API pública
 // ---------------------------------------------------------------------------
 
+/**
+ * Todos os concelhos (~420, lista usada pelo site do IPMA, não documentada).
+ * Se falhar ou vier vazia, usa as 35 capitais de distrito e ilhas da API documentada.
+ */
 export async function getLocations(): Promise<Location[]> {
+  try {
+    const { value } = await load<RawLocationsResponse>('/public-data/forecast/locations.json', 7 * DAY);
+    const all = normalizeLocations(value);
+    if (all.length > 0) return all;
+  } catch {
+    // segue para a lista documentada
+  }
   const { value } = await load<RawLocationsResponse>('/open-data/distrits-islands.json', 7 * DAY);
   return normalizeLocations(value);
 }

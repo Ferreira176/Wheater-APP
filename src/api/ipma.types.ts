@@ -14,18 +14,21 @@ type NumLike = number | string | null | undefined;
 // Respostas cruas
 // ---------------------------------------------------------------------------
 
-/** open-data/distrits-islands.json */
-export interface RawLocationsResponse {
-  data?: {
-    globalIdLocal?: NumLike;
-    local?: string;
-    latitude?: NumLike;
-    longitude?: NumLike;
-    idAreaAviso?: string;
-    idDistrito?: NumLike;
-    idRegiao?: NumLike;
-  }[];
+interface RawLocationItem {
+  globalIdLocal?: NumLike;
+  local?: string;
+  latitude?: NumLike;
+  longitude?: NumLike;
+  idAreaAviso?: string;
+  idDistrito?: NumLike;
+  idRegiao?: NumLike;
 }
+
+/**
+ * public-data/forecast/locations.json (array com ~420 concelhos, não documentado)
+ * ou open-data/distrits-islands.json (objeto com `data`, só 35 capitais e ilhas).
+ */
+export type RawLocationsResponse = RawLocationItem[] | { data?: RawLocationItem[] };
 
 /** open-data/forecast/meteorology/cities/daily/{globalIdLocal}.json */
 export interface RawDailyResponse {
@@ -120,6 +123,8 @@ export interface Location {
   longitude: number;
   /** Código da área de avisos (ex.: "LSB"). */
   warningArea: string | null;
+  /** Só nas ilhas, para distinguir nomes repetidos (há uma Calheta na Madeira e outra nos Açores). */
+  region?: 'Madeira' | 'Açores';
 }
 
 export interface DailyForecast {

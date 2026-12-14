@@ -1,0 +1,4 @@
+[{"idRegiao": 1, "idAreaAviso": "LSB", "globalIdLocal": 1110600, "idConcelho": 6, "latitude": "38.7660", "idDistrito": 11, "local": "Lisboa", "longitude": "-9.1286"},
+ {"idRegiao": 1, "idAreaAviso": "STB", "globalIdLocal": 1151000, "idConcelho": 10, "latitude": "38.6330", "idDistrito": 15, "local": "Seixal", "longitude": "-9.1085"},
+ {"idRegiao": 1, "idAreaAviso": "STB", "globalIdLocal": 1151000, "idConcelho": 10, "latitude": "38.6330", "idDistrito": 15, "local": "Seixal", "longitude": "-9.1085"},
+ {"idRegiao": 2, "idAreaAviso": "MCS", "globalIdLocal": 2310300, "idConcelho": 3, "latitude": "32.7194", "idDistrito": 31, "local": "Calheta", "longitude": "-17.1797"}]
