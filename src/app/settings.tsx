@@ -1,0 +1,125 @@
+import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Ellipse, Rect } from 'react-native-svg';
+
+import { useSettings } from '@/state/SettingsContext';
+import { FONTS } from '@/theme/fonts';
+import { THEME_ORDER, THEMES, type ThemeId } from '@/theme/themes';
+
+import { TopBar } from './places';
+
+export default function SettingsScreen() {
+  const { theme, settings, update, tick } = useSettings();
+
+  const section = (title: string) => (
+    <Text style={{ fontFamily: FONTS.mono, fontSize: 13, letterSpacing: 2, color: theme.muted, marginTop: 28, marginBottom: 10, paddingHorizontal: 24 }}>
+      {title}
+    </Text>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+      <TopBar title="Definições" />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        {section('ASPETO')}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+          <ThemeCard id="auto" selected={settings.theme === 'auto'} onPress={() => (tick(), update({ theme: 'auto' }))} />
+          {THEME_ORDER.map((id) => (
+            <ThemeCard key={id} id={id} selected={settings.theme === id} onPress={() => (tick(), update({ theme: id }))} />
+          ))}
+        </ScrollView>
+
+        <Card>
+          <ToggleRow
+            title="Modo minimalista"
+            subtitle="Só a ilustração, o número grande e a condição."
+            value={settings.minimal}
+            onChange={(v) => update({ minimal: v })}
+          />
+          <Divider />
+          <ToggleRow title="Vibração" subtitle="Ao deslizar pelas horas e páginas." value={settings.haptics} onChange={(v) => update({ haptics: v })} />
+        </Card>
+
+        {section('SOBRE')}
+        <Card>
+          <LinkRow title="Dados do IPMA" subtitle="Instituto Português do Mar e da Atmosfera" url="https://www.ipma.pt" />
+          <Divider />
+          <View style={{ padding: 18 }}>
+            <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>Wheater App</Text>
+            <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: theme.muted, marginTop: 2 }}>
+              Previsão do IPMA atualizada de 30 em 30 minutos.
+            </Text>
+          </View>
+        </Card>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function ThemeCard({ id, selected, onPress }: { id: ThemeId | 'auto'; selected: boolean; onPress: () => void }) {
+  const { theme } = useSettings();
+  const t = id === 'auto' ? THEMES.papel : THEMES[id];
+  const t2 = THEMES['meia-noite'];
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }} style={{ alignItems: 'center' }}>
+      <View
+        style={{
+          width: 92,
+          height: 104,
+          borderRadius: 18,
+          overflow: 'hidden',
+          borderWidth: selected ? 3 : 1,
+          borderColor: selected ? theme.ink : theme.line,
+          backgroundColor: t.bg,
+        }}
+      >
+        {id === 'auto' ? <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 46, backgroundColor: t2.bg }} /> : null}
+        <Svg width={92} height={60} viewBox="0 0 92 60">
+          <Ellipse cx={34} cy={28} rx={15} ry={15} fill={t.accent} />
+          <Rect x={30} y={30} width={42} height={18} rx={9} fill={t.clay[1]} />
+        </Svg>
+        <Text style={{ fontFamily: FONTS.number, fontSize: 24, color: id === 'auto' ? t.ink : t.ink, marginLeft: 12 }}>21°</Text>
+      </View>
+      <Text style={{ fontFamily: FONTS.medium, fontSize: 14, color: theme.ink, marginTop: 6 }}>{id === 'auto' ? 'Automático' : t.name}</Text>
+    </Pressable>
+  );
+}
+
+function Card({ children }: { children: React.ReactNode }) {
+  const { theme } = useSettings();
+  return <View style={{ marginHorizontal: 20, marginTop: 16, borderRadius: 24, backgroundColor: theme.surface }}>{children}</View>;
+}
+
+function Divider() {
+  const { theme } = useSettings();
+  return <View style={{ height: 1, backgroundColor: theme.line, marginLeft: 18 }} />;
+}
+
+function ToggleRow({ title, subtitle, value, onChange }: { title: string; subtitle: string; value: boolean; onChange: (v: boolean) => void }) {
+  const { theme } = useSettings();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', padding: 18, gap: 12 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>{title}</Text>
+        <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: theme.muted, marginTop: 2 }}>{subtitle}</Text>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: theme.line, true: theme.ink }}
+        thumbColor={theme.bg}
+        ios_backgroundColor={theme.line}
+      />
+    </View>
+  );
+}
+
+function LinkRow({ title, subtitle, url }: { title: string; subtitle: string; url: string }) {
+  const { theme } = useSettings();
+  return (
+    <Pressable onPress={() => Linking.openURL(url)} accessibilityRole="link" style={{ padding: 18 }}>
+      <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>{title}</Text>
+      <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: theme.muted, marginTop: 2 }}>{subtitle}</Text>
+    </Pressable>
+  );
+}
