@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { formatTemp } from '@/domain/format';
-import { dayPhrase, temperaturePhrase } from '@/domain/phrases';
+import { phraseForDay, phraseForNow } from '@/domain/phrases';
 import { dayOf, nightAt, weekdayLong } from '@/domain/timeline';
 import { weatherType } from '@/domain/weatherTypes';
 import { useSettings } from '@/state/SettingsContext';
@@ -62,11 +62,7 @@ export function NowPage({ bundle, timeline, index, now }: PageProps) {
       : { text: 'Tempo seco nas próximas 24 h', dot: theme.accent };
   }
 
-  const phrase = week
-    ? d?.max != null
-      ? `${index === 0 ? 'Hoje' : index === 1 ? 'Amanhã' : capitalize(weekdayLong(d.date))} ${temperaturePhrase(d.max)}`
-      : null
-    : dayPhrase(bundle.daily, now);
+  const phrase = week ? phraseForDay(bundle, index, now) : phraseForNow(bundle, now);
 
   return (
     <View style={{ alignItems: 'center', paddingHorizontal: 24 }}>
@@ -121,4 +117,3 @@ export function NowPage({ bundle, timeline, index, now }: PageProps) {
   );
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
