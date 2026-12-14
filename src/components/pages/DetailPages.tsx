@@ -141,7 +141,7 @@ export function WindPage({ bundle, timeline, index }: PageProps) {
     const maxima = timeline.days.map((x) => maxOf(x.date));
     return (
       <DetailPage
-        art={<Windsock clay={theme.clay} size={210} strength={(maxima[index] ?? 15) / 40} />}
+        art={<Windsock clay={theme.clay} accent={theme.accent} size={210} strength={(maxima[index] ?? 15) / 40} />}
         title="Vento"
         rows={[
           { label: 'Máximo previsto', value: kmh(maxima[index]) },
@@ -157,7 +157,7 @@ export function WindPage({ bundle, timeline, index }: PageProps) {
   const bf = speed !== null ? beaufort(speed) : null;
   return (
     <DetailPage
-      art={<Windsock clay={theme.clay} size={210} strength={(speed ?? 10) / 40} />}
+      art={<Windsock clay={theme.clay} accent={theme.accent} size={210} strength={(speed ?? 10) / 40} />}
       title="Vento"
       rows={[
         { label: 'Velocidade', value: kmh(speed) },

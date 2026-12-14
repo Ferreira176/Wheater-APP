@@ -49,74 +49,147 @@ function Radial({ id, palette }: { id: string; palette: Palette }) {
   );
 }
 
-function Linear({ id, palette, vertical = false }: { id: string; palette: Palette; vertical?: boolean }) {
-  return (
-    <LinearGradient id={id} x1="0" y1="0" x2={vertical ? '0' : '1'} y2={vertical ? '1' : '0'}>
-      <Stop offset="0" stopColor={palette[0]} />
-      <Stop offset="0.45" stopColor={palette[1]} />
-      <Stop offset="1" stopColor={palette[2]} />
-    </LinearGradient>
-  );
-}
-
 export function Umbrella({ clay, size = 220 }: { clay: Palette; size?: number }) {
   const g = useGid();
+  // Copa dividida em gomos (de cima até ao bordo), cada um com a sua luz:
+  // os da esquerda mais claros, os da direita mais escuros.
+  const tip = { x: 100, y: 22 };
+  const edge = [
+    { x: 26, y: 80 },
+    { x: 58, y: 88 },
+    { x: 100, y: 92 },
+    { x: 142, y: 88 },
+    { x: 174, y: 80 },
+  ];
+  const ctrl = [
+    { x: 36, y: 34 },
+    { x: 66, y: 30 },
+    { x: 100, y: 28 },
+    { x: 134, y: 30 },
+    { x: 164, y: 34 },
+  ];
+  const gores = [0, 1, 2, 3].map((i) => {
+    const a = edge[i];
+    const b = edge[i + 1];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 9 }; // bordo recortado entre varetas
+    return `M ${tip.x} ${tip.y} Q ${ctrl[i].x} ${ctrl[i].y} ${a.x} ${a.y} Q ${mid.x} ${mid.y} ${b.x} ${b.y} Q ${ctrl[i + 1].x} ${ctrl[i + 1].y} ${tip.x} ${tip.y} Z`;
+  });
+  const light = [0.95, 0.75, 0.45, 0.2];
   return (
     <Floating size={size}>
       <Svg width={size} height={(size * 160) / 200} viewBox="0 0 200 160">
         <Defs>
-          <Radial id={g('canopy')} palette={clay} />
-          <Linear id={g('rod')} palette={clay} />
+          <RadialGradient id={g('canopy')} gradientUnits="userSpaceOnUse" cx={70} cy={34} r={140} fx={62} fy={28}>
+            <Stop offset="0" stopColor={clay[0]} />
+            <Stop offset="0.45" stopColor={clay[1]} />
+            <Stop offset="1" stopColor={clay[2]} />
+          </RadialGradient>
+          <LinearGradient id={g('rod')} x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={clay[2]} />
+            <Stop offset="0.35" stopColor={clay[0]} />
+            <Stop offset="1" stopColor={clay[2]} />
+          </LinearGradient>
+          <LinearGradient id={g('under')} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
+            <Stop offset="1" stopColor="#000" stopOpacity={0.85} />
+          </LinearGradient>
+          <RadialGradient id={g('spec')} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.6} />
+            <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+          </RadialGradient>
         </Defs>
-        <G rotation={-14} origin="100, 80">
-          {/* Cabo */}
-          <Path d="M100 60 L100 132 Q100 146 88 146 Q78 146 78 136" stroke={`url(#${g('rod')})`} strokeWidth={7} fill="none" strokeLinecap="round" />
-          {/* Copa com bordo ondulado */}
-          <Path
-            d="M28 78 Q32 30 100 22 Q168 30 172 78 Q158 68 145 78 Q128 66 112 78 Q100 70 88 78 Q72 66 55 78 Q42 68 28 78 Z"
-            fill={`url(#${g('canopy')})`}
-          />
-          {/* Varetas sugeridas por faixas mais claras */}
-          <Path d="M100 22 Q86 46 88 78" stroke={clay[0]} strokeOpacity={0.35} strokeWidth={2} fill="none" />
-          <Path d="M100 22 Q116 46 112 78" stroke={clay[2]} strokeOpacity={0.35} strokeWidth={2} fill="none" />
-          <Path d="M100 22 Q62 40 55 78" stroke={clay[0]} strokeOpacity={0.25} strokeWidth={2} fill="none" />
-          <Path d="M100 22 Q140 40 145 78" stroke={clay[2]} strokeOpacity={0.3} strokeWidth={2} fill="none" />
-          <Rect x={97} y={12} width={6} height={12} rx={3} fill={clay[1]} />
+        <G rotation={-14} origin="100, 90">
+          {/* Cabo: tubo com gradiente de lado a lado, e o gancho */}
+          <Path d="M100 86 L100 134 Q100 150 86 150 Q74 150 74 138" stroke={clay[2]} strokeWidth={9} fill="none" strokeLinecap="round" />
+          <Path d="M100 86 L100 134 Q100 150 86 150 Q74 150 74 138" stroke={`url(#${g('rod')})`} strokeWidth={7} fill="none" strokeLinecap="round" />
+          {/* Parte de baixo da copa, vista de lado */}
+          <Path d="M 26 80 Q 100 112 174 80 Q 100 98 26 80 Z" fill={clay[2]} />
+          <Path d="M 26 80 Q 100 108 174 80 Q 100 96 26 80 Z" fill={`url(#${g('under')})`} />
+          {/* Gomos */}
+          {gores.map((d, i) => (
+            <G key={i}>
+              <Path d={d} fill={`url(#${g('canopy')})`} />
+              <Path d={d} fill={i < 2 ? '#FFFFFF' : '#000000'} opacity={i < 2 ? light[i] * 0.12 : (1 - light[i]) * 0.35} />
+            </G>
+          ))}
+          {/* Varetas: linhas finas e escuras entre os gomos */}
+          {edge.slice(1, 4).map((e, i) => (
+            <Path key={i} d={`M ${tip.x} ${tip.y} Q ${ctrl[i + 1].x} ${ctrl[i + 1].y} ${e.x} ${e.y}`} stroke={clay[2]} strokeOpacity={0.6} strokeWidth={1.4} fill="none" />
+          ))}
+          {/* Brilho especular no gomo da esquerda */}
+          <Ellipse cx={62} cy={48} rx={20} ry={9} fill={`url(#${g('spec')})`} transform="rotate(-38 62 48)" />
+          {/* Ponteira */}
+          <Path d="M 97 23 L 100 8 L 103 23 Z" fill={clay[1]} />
+          <Ellipse cx={100} cy={8} rx={2.6} ry={2.6} fill={clay[0]} />
         </G>
       </Svg>
     </Floating>
   );
 }
 
-export function Windsock({ clay, size = 220, strength = 0.6 }: { clay: Palette; size?: number; strength?: number }) {
+export function Windsock({ clay, accent = '#F05A28', size = 220, strength = 0.6 }: { clay: Palette; accent?: string; size?: number; strength?: number }) {
   const g = useGid();
   // Quanto mais vento, mais a manga fica na horizontal.
   const droop = (1 - Math.max(0, Math.min(1, strength))) * 30;
-  const segments = [0, 1, 2, 3];
+  // Segmentos de cone (do mais largo, junto ao mastro, para a ponta), às riscas.
+  const segs = [0, 1, 2, 3, 4].map((i) => {
+    const x1 = 146 - i * 24;
+    const x2 = x1 - 24;
+    const r1 = 24 - i * 3.4;
+    const r2 = r1 - 3.4;
+    return { x1, x2, r1, r2, color: i % 2 === 0 ? 'accent' : 'white' };
+  });
+  const cy = 46;
   return (
     <Floating size={size}>
       <Svg width={size} height={(size * 160) / 200} viewBox="0 0 200 160">
         <Defs>
-          <Linear id={g('sock')} palette={clay} vertical />
-          <Linear id={g('stripe')} palette={['#FFFFFF', '#DCDCE0', '#9C9CA4']} vertical />
-          <Linear id={g('pole')} palette={clay} />
+          <LinearGradient id={g('accent')} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
+            <Stop offset="0.25" stopColor={accent} stopOpacity={0} />
+            <Stop offset="1" stopColor="#000" stopOpacity={0.5} />
+          </LinearGradient>
+          <LinearGradient id={g('white')} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#FFFFFF" />
+            <Stop offset="0.35" stopColor="#ECECEF" />
+            <Stop offset="1" stopColor="#8E8E96" />
+          </LinearGradient>
+          <LinearGradient id={g('pole')} x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={clay[2]} />
+            <Stop offset="0.35" stopColor={clay[0]} />
+            <Stop offset="1" stopColor={clay[2]} />
+          </LinearGradient>
+          <RadialGradient id={g('knob')} cx="35%" cy="30%" r="70%">
+            <Stop offset="0" stopColor={clay[0]} />
+            <Stop offset="1" stopColor={clay[2]} />
+          </RadialGradient>
         </Defs>
-        <Rect x={152} y={20} width={9} height={130} rx={4.5} fill={`url(#${g('pole')})`} />
+        {/* Mastro cilíndrico com bola no topo */}
+        <Rect x={152} y={24} width={10} height={128} rx={5} fill={`url(#${g('pole')})`} />
+        <Ellipse cx={157} cy={22} rx={7} ry={7} fill={`url(#${g('knob')})`} />
         <G rotation={-droop} origin="150, 46">
-          {segments.map((i) => {
-            const x1 = 150 - i * 28;
-            const x2 = x1 - 26;
-            const h1 = 26 - i * 4;
-            const h2 = h1 - 4;
+          {/* Argola e boca da manga (interior escuro) */}
+          <Ellipse cx={150} cy={cy} rx={7} ry={25} fill={clay[2]} />
+          {[...segs].reverse().map((s, i) => {
+            const body = `M ${s.x1} ${cy - s.r1} L ${s.x2} ${cy - s.r2} A ${s.r2 * 0.28} ${s.r2} 0 0 0 ${s.x2} ${cy + s.r2} L ${s.x1} ${cy + s.r1} Z`;
             return (
-              <Path
-                key={i}
-                d={`M${x1} ${46 - h1} L${x2} ${46 - h2} Q${x2 - 4} 46 ${x2} ${46 + h2} L${x1} ${46 + h1} Q${x1 + 5} 46 ${x1} ${46 - h1} Z`}
-                fill={`url(#${g(i % 2 === 0 ? 'sock' : 'stripe')})`}
-              />
+              <G key={i}>
+                <Path d={body} fill={s.color === 'accent' ? accent : `url(#${g('white')})`} />
+                {s.color === 'accent' ? <Path d={body} fill={`url(#${g('accent')})`} /> : null}
+                {/* Brilho ao longo do topo do cone */}
+                <Path
+                  d={`M ${s.x1 - 2} ${cy - s.r1 * 0.62} L ${s.x2 + 2} ${cy - s.r2 * 0.62}`}
+                  stroke="#FFFFFF"
+                  strokeOpacity={0.55}
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                />
+              </G>
             );
           })}
-          <Ellipse cx={151} cy={46} rx={5} ry={26} fill={clay[2]} />
+          {/* Bordo da boca, com volume */}
+          <Ellipse cx={148} cy={cy} rx={6} ry={24.5} fill="none" stroke={clay[1]} strokeWidth={3} />
+          <Ellipse cx={149} cy={cy} rx={4} ry={19} fill={clay[2]} opacity={0.85} />
         </G>
       </Svg>
     </Floating>
@@ -139,6 +212,8 @@ export function Droplet({ clay, size = 220 }: { clay: Palette; size?: number }) 
           <Radial id={g('drop')} palette={clay} />
         </Defs>
         {drop(96, 92, 40, 'a')}
+        <Ellipse cx={80} cy={88} rx={9} ry={18} fill="#FFFFFF" opacity={0.28} transform="rotate(18 80 88)" />
+        <Ellipse cx={78} cy={76} rx={4} ry={7} fill="#FFFFFF" opacity={0.6} transform="rotate(18 78 76)" />
         {drop(152, 112, 14, 'b')}
         {drop(48, 128, 9, 'c')}
       </Svg>
