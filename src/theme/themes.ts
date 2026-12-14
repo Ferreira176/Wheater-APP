@@ -19,7 +19,22 @@ export interface Theme {
   clay: [string, string, string];
 }
 
-export type ThemeId = 'papel' | 'meia-noite' | 'areia' | 'salvia' | 'nevoa' | 'tijolo' | 'oceano';
+export type ThemeId =
+  | 'papel'
+  | 'meia-noite'
+  | 'areia'
+  | 'salvia'
+  | 'nevoa'
+  | 'tijolo'
+  | 'oceano'
+  | 'rosa'
+  | 'lavanda'
+  | 'limao'
+  | 'ceu'
+  | 'menta'
+  | 'cobalto'
+  | 'floresta'
+  | 'ameixa';
 
 export const THEMES: Record<ThemeId, Theme> = {
   papel: {
@@ -113,6 +128,126 @@ export const THEMES: Record<ThemeId, Theme> = {
     accent: '#FFC94A',
     clay: ['#B5C0E0', '#6271A0', '#2A3561'],
   },
+  rosa: {
+    id: 'rosa',
+    name: 'Rosa',
+    dark: false,
+    bg: '#F8DDE2',
+    ink: '#2E1419',
+    muted: '#86606A',
+    line: '#EDC6CE',
+    surface: '#F0CDD4',
+    onInk: '#F8DDE2',
+    accent: '#E8432E',
+    clay: ['#A47C86', '#5A3640', '#241015'],
+  },
+  lavanda: {
+    id: 'lavanda',
+    name: 'Lavanda',
+    dark: false,
+    bg: '#E6DDF5',
+    ink: '#1F1633',
+    muted: '#6C6088',
+    line: '#D3C7EB',
+    surface: '#DACFEF',
+    onInk: '#E6DDF5',
+    accent: '#F2573C',
+    clay: ['#9586B4', '#463A66', '#18112B'],
+  },
+  limao: {
+    id: 'limao',
+    name: 'Limão',
+    dark: false,
+    bg: '#F6F0B8',
+    ink: '#24220E',
+    muted: '#76703F',
+    line: '#E6DE98',
+    surface: '#EDE5A4',
+    onInk: '#F6F0B8',
+    accent: '#E5482C',
+    clay: ['#9A9468', '#4A4629', '#1C1A0B'],
+  },
+  ceu: {
+    id: 'ceu',
+    name: 'Céu',
+    dark: false,
+    bg: '#D3E9F8',
+    ink: '#0F2333',
+    muted: '#57728A',
+    line: '#BAD8EE',
+    surface: '#C4DFF2',
+    onInk: '#D3E9F8',
+    accent: '#F04A32',
+    clay: ['#7895AE', '#2F4A62', '#0D1B28'],
+  },
+  menta: {
+    id: 'menta',
+    name: 'Menta',
+    dark: false,
+    bg: '#D2F2E6',
+    ink: '#0E2A20',
+    muted: '#547B6C',
+    line: '#B6E4D2',
+    surface: '#C2EADB',
+    onInk: '#D2F2E6',
+    accent: '#EE4A35',
+    clay: ['#74A091', '#2C5446', '#0C2019'],
+  },
+  cobalto: {
+    id: 'cobalto',
+    name: 'Cobalto',
+    dark: true,
+    bg: '#2F4FD8',
+    ink: '#F2F5FF',
+    muted: '#BFCBFA',
+    line: '#4864E2',
+    surface: '#2643C2',
+    onInk: '#2F4FD8',
+    accent: '#FFD24A',
+    clay: ['#1E2F86', '#101A52', '#060A24'],
+  },
+  floresta: {
+    id: 'floresta',
+    name: 'Floresta',
+    dark: true,
+    bg: '#12291E',
+    ink: '#EAF4EC',
+    muted: '#8FAE9A',
+    line: '#21402F',
+    surface: '#1A3627',
+    onInk: '#12291E',
+    accent: '#FF8A4C',
+    clay: ['#A9C7B2', '#5B806A', '#25412F'],
+  },
+  ameixa: {
+    id: 'ameixa',
+    name: 'Ameixa',
+    dark: true,
+    bg: '#2A1430',
+    ink: '#F7ECF8',
+    muted: '#B394BA',
+    line: '#40234A',
+    surface: '#361C3E',
+    onInk: '#2A1430',
+    accent: '#FF6B5A',
+    clay: ['#C3A6CA', '#79567F', '#3A1F40'],
+  },
 };
 
-export const THEME_ORDER: ThemeId[] = ['papel', 'meia-noite', 'areia', 'salvia', 'nevoa', 'tijolo', 'oceano'];
+export const THEME_ORDER: ThemeId[] = [
+  'papel',
+  'meia-noite',
+  'areia',
+  'rosa',
+  'lavanda',
+  'limao',
+  'salvia',
+  'menta',
+  'ceu',
+  'nevoa',
+  'tijolo',
+  'cobalto',
+  'oceano',
+  'floresta',
+  'ameixa',
+];

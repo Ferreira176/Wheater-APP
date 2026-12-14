@@ -22,12 +22,21 @@ export default function SettingsScreen() {
       <TopBar title="Definições" />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         {section('ASPETO')}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
-          <ThemeCard id="auto" selected={settings.theme === 'auto'} onPress={() => (tick(), update({ theme: 'auto' }))} />
-          {THEME_ORDER.map((id) => (
-            <ThemeCard key={id} id={id} selected={settings.theme === id} onPress={() => (tick(), update({ theme: id }))} />
-          ))}
-        </ScrollView>
+        {[false, true].map((dark) => (
+          <View key={String(dark)} style={{ marginBottom: dark ? 0 : 16 }}>
+            <Text style={{ fontFamily: FONTS.medium, fontSize: 13, color: theme.muted, paddingHorizontal: 24, marginBottom: 8 }}>
+              {dark ? 'Escuros' : 'Claros'}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+              {dark ? null : (
+                <ThemeCard id="auto" selected={settings.theme === 'auto'} onPress={() => (tick(), update({ theme: 'auto' }))} />
+              )}
+              {THEME_ORDER.filter((id) => THEMES[id].dark === dark).map((id) => (
+                <ThemeCard key={id} id={id} selected={settings.theme === id} onPress={() => (tick(), update({ theme: id }))} />
+              ))}
+            </ScrollView>
+          </View>
+        ))}
 
         <Card>
           <ToggleRow
