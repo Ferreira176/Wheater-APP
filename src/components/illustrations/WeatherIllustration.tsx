@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
-import Svg, { ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { moonPhase } from '@/domain/astro';
 import type { WeatherIcon } from '@/domain/weatherTypes';
@@ -105,6 +105,27 @@ function bbox(balls: Ball[]) {
 }
 
 // Crateras da lua: [dx, dy, raio] em frações do raio da lua.
+/**
+ * Forma da parte escura da lua para uma fase (0 = nova, 0,5 = cheia), ou null
+ * perto da lua cheia. No hemisfério norte, a lua crescente é iluminada à direita.
+ */
+export function moonShadowPath(phase: number, x: number, y: number, r: number): string | null {
+  const lit = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+  if (lit > 0.97) return null;
+  const top = `${x.toFixed(2)} ${(y - r).toFixed(2)}`;
+  const bottom = `${x.toFixed(2)} ${(y + r).toFixed(2)}`;
+  if (lit < 0.03) return `M ${top} A ${r} ${r} 0 1 0 ${bottom} A ${r} ${r} 0 1 0 ${top} Z`;
+  const waxing = phase < 0.5;
+  const crescent = lit < 0.5;
+  const tx = Math.max(r * Math.abs(1 - 2 * lit), 0.01).toFixed(2);
+  // Lado escuro: à esquerda na crescente, à direita na minguante.
+  const outer = waxing ? 0 : 1;
+  // O terminador curva para o lado iluminado na fase crescente/minguante fina,
+  // e para o lado escuro na gibosa.
+  const term = waxing ? (crescent ? 0 : 1) : crescent ? 1 : 0;
+  return `M ${top} A ${r} ${r} 0 0 ${outer} ${bottom} A ${tx} ${r} 0 0 ${term} ${top} Z`;
+}
+
 const CRATERS = [
   [-0.35, -0.2, 0.22],
   [0.25, -0.38, 0.12],
@@ -204,9 +225,9 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
   const renderStar = (s: { x: number; y: number; r: number }) => {
     const pal = night ? MOON : SUN;
     // Fase: 0 nova, 0,5 cheia. A sombra cobre a lua toda na lua nova e sai de lado até à cheia.
-    const dark = Math.abs(0.5 - phase) * 2; // 1 = lua nova, 0 = lua cheia
-    const waxing = phase < 0.5;
-    const shadowDx = (waxing ? -1 : 1) * (1 - dark) * 2 * s.r;
+    // Parte escura da lua desenhada como forma fechada (sem recortes, que no
+    // telemóvel nem sempre funcionam): meio círculo do lado escuro + o terminador.
+    const shadowPath = moonShadowPath(phase, s.x, s.y, s.r);
     return (
       <G>
         <Defs>
@@ -232,14 +253,11 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
             <Stop offset="0" stopColor="#2A2A30" stopOpacity={0.9} />
             <Stop offset="1" stopColor="#101014" stopOpacity={0.95} />
           </RadialGradient>
-          <ClipPath id={id('moonclip')}>
-            <Ellipse cx={s.x} cy={s.y} rx={s.r} ry={s.r} />
-          </ClipPath>
         </Defs>
         <Ellipse cx={s.x} cy={s.y} rx={s.r * 1.35} ry={s.r * 1.35} fill={`url(#${id('glow')})`} />
         <Ellipse cx={s.x} cy={s.y} rx={s.r} ry={s.r} fill={`url(#${id('star')})`} />
         {night ? (
-          <G clipPath={`url(#${id('moonclip')})`}>
+          <G>
             {CRATERS.map(([dx, dy, rr], i) => (
               <G key={i}>
                 <Ellipse cx={s.x + dx * s.r} cy={s.y + dy * s.r} rx={rr * s.r} ry={rr * s.r * 0.9} fill={`url(#${id('crater')})`} />
@@ -254,9 +272,7 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
                 />
               </G>
             ))}
-            {dark > 0.03 ? (
-              <Ellipse cx={s.x + shadowDx} cy={s.y} rx={s.r * 1.02} ry={s.r * 1.02} fill={`url(#${id('shadow')})`} />
-            ) : null}
+            {shadowPath ? <Path d={shadowPath} fill={`url(#${id('shadow')})`} /> : null}
           </G>
         ) : null}
         <Ellipse
