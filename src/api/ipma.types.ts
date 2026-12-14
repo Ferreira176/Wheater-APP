@@ -148,6 +148,8 @@ export interface HourlyForecast {
   temperature: number | null;
   feelsLike: number | null;
   precipProbability: number | null;
+  /** Classe IPMA da intensidade: 1 fraca, 2 moderada, 3 forte. */
+  precipIntensity: number | null;
   weatherType: number | null;
   /** km/h (unidade assumida: o endpoint não é documentado). */
   windSpeed: number | null;
@@ -194,6 +196,8 @@ export interface ForecastBundle {
   };
   /** Próximas 24 horas. Vazio se o endpoint horário falhar. */
   hourly: HourlyForecast[];
+  /** Todas as horas futuras (horárias nos primeiros dias, de 3 em 3 horas depois). */
+  hourlyAll: HourlyForecast[];
   daily: DailyForecast[];
   warnings: Warning[];
   /** Qual a fonte da previsão: o endpoint horário ou a previsão diária documentada. */

@@ -33,7 +33,7 @@ export function dayPhrase(days: DailyForecast[], now: Date): string | null {
   return parts.join(' ');
 }
 
-function temperaturePhrase(max: number): string {
+export function temperaturePhrase(max: number): string {
   if (max < 8) return 'vai estar frio, agasalha-te bem.';
   if (max < 15) return 'vai estar fresco, leva um casaco.';
   if (max < 21) return 'vai estar ameno.';

@@ -186,6 +186,7 @@ export function normalizeAggregate(raw: unknown): NormalizedAggregate {
         temperature: num(e.tMed),
         feelsLike: num(e.utci),
         precipProbability: num(e.probabilidadePrecipita),
+        precipIntensity: num(e.idIntensidadePrecipita),
         weatherType: num(e.idTipoTempo),
         windSpeed: num(e.ffVento),
         windDirection: str(e.ddVento),
@@ -433,12 +434,14 @@ export async function getForecastBundle(location: Location, now = new Date()): P
 
   let daily: DailyForecast[];
   let hourly: HourlyForecast[] = [];
+  let hourlyAll: HourlyForecast[] = [];
   let forecastSource: ForecastBundle['forecastSource'];
   let updatedAt: Date | null = null;
 
   if (aggregate && aggregate.daily.length > 0) {
     daily = aggregate.daily;
     hourly = nextHours(aggregate.hourly, now, 24);
+    hourlyAll = nextHours(aggregate.hourly, now, 24 * 11);
     forecastSource = 'aggregate';
     updatedAt = aggregate.updatedAt;
   } else {
@@ -460,7 +463,7 @@ export async function getForecastBundle(location: Location, now = new Date()): P
     current = { temperature: null, source: 'none', observation: null };
   }
 
-  return { location, current, hourly, daily, warnings, forecastSource, updatedAt };
+  return { location, current, hourly, hourlyAll, daily, warnings, forecastSource, updatedAt };
 }
 
 /** Lisboa, usada como localidade fixa até haver escolha de localidade. */
