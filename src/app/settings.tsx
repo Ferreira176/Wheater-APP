@@ -44,10 +44,16 @@ export default function SettingsScreen() {
         <Card>
           <LinkRow title="Dados do IPMA" subtitle="Instituto Português do Mar e da Atmosfera" url="https://www.ipma.pt" />
           <Divider />
+          <LinkRow
+            title="Dados do Open-Meteo"
+            subtitle="Nuvens, pressão, UV, mm de chuva e rajadas · CC BY 4.0"
+            url="https://open-meteo.com"
+          />
+          <Divider />
           <View style={{ padding: 18 }}>
             <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>Wheater App</Text>
             <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: theme.muted, marginTop: 2 }}>
-              Previsão do IPMA atualizada de 30 em 30 minutos.
+              Previsão do IPMA, com complementos do Open-Meteo, atualizada de 30 em 30 minutos.
             </Text>
           </View>
         </Card>

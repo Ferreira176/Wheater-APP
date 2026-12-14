@@ -25,6 +25,7 @@ import locations from './fixtures/locations.json';
 import observations from './fixtures/observations.json';
 import stations from './fixtures/stations.json';
 import uv from './fixtures/uv.json';
+import openmeteo from './fixtures/openmeteo-lisboa.json';
 import warnings from './fixtures/warnings.json';
 
 const NOW = new Date('2026-12-14T11:20:00');
@@ -143,12 +144,17 @@ describe('getForecastBundle', () => {
     '/open-data/forecast/meteorology/uv/uv.json': uv,
   };
   let failing: string[] = [];
+  let openMeteoUp = false;
 
   beforeEach(async () => {
     clearMemoryCache();
     await AsyncStorage.clear();
     failing = [];
+    openMeteoUp = false;
     globalThis.fetch = jest.fn(async (input: string | URL | Request) => {
+      if (String(input).startsWith('https://api.open-meteo.com/')) {
+        return openMeteoUp ? new Response(JSON.stringify(openmeteo), { status: 200 }) : new Response('erro', { status: 503 });
+      }
       const path = String(input).replace('https://api.ipma.pt', '');
       if (failing.includes(path) || !(path in responses)) {
         return new Response('erro', { status: 503 });
@@ -193,6 +199,38 @@ describe('getForecastBundle', () => {
     await AsyncStorage.clear();
     failing = ['/public-data/forecast/locations.json'];
     expect((await getLocations()).map((l) => l.name)).toEqual(['Aveiro', 'Beja', 'Lisboa']);
+  });
+
+  test('com o Open-Meteo, as horas do IPMA ganham nuvens, pressão, mm e rajadas', async () => {
+    openMeteoUp = true;
+    const bundle = await getForecastBundle(LISBOA, NOW);
+    expect(bundle.forecastSource).toBe('aggregate');
+    expect(bundle.openMeteo).toBe(true);
+    expect(bundle.hourly[0].cloudCover).not.toBeUndefined();
+    expect(bundle.hourly[0].temperature).not.toBe(openmeteo.hourly.temperature_2m[11]);
+    expect(bundle.daily[0].uvIndex).toBe(1.6);
+    expect(bundle.daily[0].precipSum).toBe(0);
+  });
+
+  test('sem o horário do IPMA, as horas vêm do Open-Meteo e os dias do IPMA', async () => {
+    openMeteoUp = true;
+    failing = ['/public-data/forecast/aggregate/1110600.json'];
+    const bundle = await getForecastBundle(LISBOA, NOW);
+    expect(bundle.forecastSource).toBe('daily');
+    expect(bundle.hourly.length).toBeGreaterThanOrEqual(24);
+    expect(bundle.daily[0].max).toBe(14.8);
+  });
+
+  test('se o IPMA falhar de todo, o Open-Meteo serve de reserva', async () => {
+    openMeteoUp = true;
+    failing = [
+      '/public-data/forecast/aggregate/1110600.json',
+      '/open-data/forecast/meteorology/cities/daily/1110600.json',
+    ];
+    const bundle = await getForecastBundle(LISBOA, NOW);
+    expect(bundle.forecastSource).toBe('openmeteo');
+    expect(bundle.daily[2]).toMatchObject({ date: '2026-12-16', precipSum: 28.8 });
+    expect(bundle.hourly[0].precipMm).toBe(0);
   });
 
   test('só falha se nem a previsão diária responder', async () => {

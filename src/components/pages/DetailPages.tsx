@@ -11,7 +11,7 @@ import { DetailPage, type Row } from '../DetailPage';
 import { Droplet, Umbrella, Windsock } from '../illustrations/Objects';
 import { WeatherIllustration } from '../illustrations/WeatherIllustration';
 import { LineChart } from '../LineChart';
-import { deg, hhmm, kmh, pct, type PageProps } from './shared';
+import { deg, hhmm, hpa, kmh, mm, pct, type PageProps } from './shared';
 
 const RAIN = '#4C8DF6';
 
@@ -86,6 +86,7 @@ export function RainPage({ bundle, timeline, index }: PageProps) {
         rows={[
           { label: 'Probabilidade', value: pct(d?.precipProbability) },
           { label: 'Tempo', value: weatherType(d?.weatherType)?.short ?? '–' },
+          ...(d?.precipSum != null ? [{ label: 'Quantidade', value: mm(d.precipSum) }] : []),
           { label: 'Dias com chuva', value: `${rainyDays} de ${timeline.days.length}` },
         ]}
         chart={
@@ -111,8 +112,10 @@ export function RainPage({ bundle, timeline, index }: PageProps) {
       rows={[
         { label: 'Probabilidade', value: pct(prob) },
         { label: 'Intensidade', value: (prob ?? 0) < 20 ? 'Sem chuva' : (rainIntensityName(h?.precipIntensity ?? null) ?? '–') },
+        ...(h?.precipMm != null ? [{ label: 'Quantidade', value: mm(h.precipMm) }] : []),
         { label: 'Horas com chuva', value: `${wetHours} h` },
         { label: 'Hoje', value: pct(bundle.daily[0]?.precipProbability) },
+        ...(bundle.daily[0]?.precipSum != null ? [{ label: 'Total hoje', value: mm(bundle.daily[0].precipSum) }] : []),
       ]}
       chart={
         <LineChart
@@ -145,6 +148,7 @@ export function WindPage({ bundle, timeline, index }: PageProps) {
         title="Vento"
         rows={[
           { label: 'Máximo previsto', value: kmh(maxima[index]) },
+          ...(d?.windGustMax != null ? [{ label: 'Rajada máxima', value: kmh(d.windGustMax) }] : []),
           { label: 'Classe', value: windClassName(d?.windClass ?? null) ?? '–' },
           { label: 'Direção', value: directionName(d?.windDirection) ?? '–' },
         ]}
@@ -161,11 +165,24 @@ export function WindPage({ bundle, timeline, index }: PageProps) {
       title="Vento"
       rows={[
         { label: 'Velocidade', value: kmh(speed) },
+        ...(h?.windGust != null ? [{ label: 'Rajadas', value: kmh(h.windGust) }] : []),
         { label: 'Direção', value: directionName(h?.windDirection) ?? '–' },
         { label: 'Força', value: bf ? `Beaufort ${bf.force}` : '–' },
         { label: 'Descrição', value: bf?.name ?? '–' },
       ]}
-      chart={<LineChart series={[{ values: timeline.hours.map((x) => x.windSpeed) }]} labels={timeline.labels} selected={index} min={0} />}
+      chart={
+        <LineChart
+          series={[
+            { values: timeline.hours.map((x) => x.windSpeed), label: 'Vento' },
+            ...(timeline.hours.some((x) => x.windGust != null)
+              ? [{ values: timeline.hours.map((x) => x.windGust ?? null), secondary: true, label: 'Rajadas' }]
+              : []),
+          ]}
+          labels={timeline.labels}
+          selected={index}
+          min={0}
+        />
+      }
     />
   );
 }
@@ -180,8 +197,11 @@ export function SunPage({ bundle, timeline, index, now }: PageProps) {
   const daylight = sun ? (sun.sunset.getTime() - sun.sunrise.getTime()) / 60000 : null;
   const night = !week && nightAt(bundle, ref);
   const uv = day?.uvIndex ?? null;
+  const uvText = (v: number) => `${v.toFixed(1).replace('.', ',')} · ${uvLevel(v)}`;
+  const hourUv = week ? null : (timeline.hours[index]?.uvIndex ?? null);
   const rows: Row[] = [
-    { label: 'Índice UV', value: uv !== null ? `${uv.toFixed(1).replace('.', ',')} · ${uvLevel(uv)}` : '–' },
+    { label: week ? 'Índice UV' : 'UV máximo do dia', value: uv !== null ? uvText(uv) : '–' },
+    ...(hourUv !== null ? [{ label: 'UV a esta hora', value: uvText(hourUv) }] : []),
     { label: 'Nascer do sol', value: hhmm(sun?.sunrise) },
     { label: 'Pôr do sol', value: hhmm(sun?.sunset) },
     { label: 'Luz do dia', value: daylight !== null ? `${Math.floor(daylight / 60)} h ${Math.round(daylight % 60)} min` : '–' },
@@ -240,6 +260,74 @@ export function HumidityPage({ bundle, timeline, index }: PageProps) {
       ]}
       chart={
         <LineChart series={[{ values: timeline.hours.map((x) => x.humidity) }]} labels={timeline.labels} selected={index} min={0} max={100} unit="%" />
+      }
+    />
+  );
+}
+
+/** Nome da nebulosidade em percentagem. */
+export function cloudName(pct: number | null | undefined): string | null {
+  if (pct == null) return null;
+  if (pct < 15) return 'Céu limpo';
+  if (pct < 45) return 'Pouco nublado';
+  if (pct < 80) return 'Muito nublado';
+  return 'Encoberto';
+}
+
+/** Tendência da pressão nas 3 horas seguintes. */
+function pressureTrend(now: number | null | undefined, later: number | null | undefined): string | null {
+  if (now == null || later == null) return null;
+  const diff = later - now;
+  if (diff > 1) return 'A subir';
+  if (diff < -1) return 'A descer';
+  return 'Estável';
+}
+
+/** Nuvens e pressão (do Open-Meteo). */
+export function SkyPage({ bundle, timeline, index }: PageProps) {
+  const theme = useTheme();
+  if (timeline.mode === 'semana') {
+    const d = timeline.days[index];
+    const pressures = timeline.days.map((x) => mean(hoursOfDay(bundle, x.date).map((h) => h.pressure ?? null)));
+    const cover = d?.cloudCover ?? null;
+    return (
+      <DetailPage
+        art={<WeatherIllustration icon={(cover ?? 50) < 15 ? 'clear' : (cover ?? 50) < 60 ? 'partly' : 'cloudy'} clay={theme.clay} size={210} />}
+        title="Céu"
+        rows={[
+          { label: 'Nuvens (média)', value: pct(cover) },
+          { label: 'Céu', value: cloudName(cover) ?? '–' },
+          { label: 'Pressão média', value: hpa(pressures[index]) },
+        ]}
+        chart={
+          <LineChart series={[{ values: timeline.days.map((x) => x.cloudCover ?? null), bars: true }]} labels={timeline.labels} selected={index} min={0} max={100} unit="%" />
+        }
+      />
+    );
+  }
+  const h = timeline.hours[index];
+  const cover = h?.cloudCover ?? null;
+  const night = h ? nightAt(bundle, h.time) : false;
+  return (
+    <DetailPage
+      art={
+        <WeatherIllustration
+          icon={(cover ?? 50) < 15 ? 'clear' : (cover ?? 50) < 60 ? 'partly' : 'cloudy'}
+          night={night}
+          clay={theme.clay}
+          size={210}
+          date={h?.time}
+        />
+      }
+      title="Céu"
+      rows={[
+        { label: 'Nuvens', value: pct(cover) },
+        { label: 'Céu', value: cloudName(cover) ?? '–' },
+        { label: 'Pressão', value: hpa(h?.pressure) },
+        { label: 'Tendência', value: pressureTrend(h?.pressure, timeline.hours[index + 3]?.pressure) ?? '–' },
+      ]}
+      chart={
+        <LineChart series={[{ values: timeline.hours.map((x) => x.cloudCover ?? null) }]} labels={timeline.labels} selected={index} min={0} max={100} unit="%" />
       }
     />
   );

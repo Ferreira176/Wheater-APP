@@ -139,6 +139,12 @@ export interface DailyForecast {
   windClass: number | null;
   windDirection: string | null;
   uvIndex: number | null;
+  /** Do Open-Meteo, quando disponível: chuva total do dia (mm). */
+  precipSum?: number | null;
+  /** Do Open-Meteo: rajada máxima do dia (km/h). */
+  windGustMax?: number | null;
+  /** Do Open-Meteo: nebulosidade média do dia (%). */
+  cloudCover?: number | null;
 }
 
 export interface HourlyForecast {
@@ -155,6 +161,16 @@ export interface HourlyForecast {
   windSpeed: number | null;
   windDirection: string | null;
   humidity: number | null;
+  // Complementos do Open-Meteo (ausentes ou null quando o Open-Meteo falha).
+  /** Nebulosidade, 0 a 100 %. */
+  cloudCover?: number | null;
+  /** Pressão ao nível do mar, hPa. */
+  pressure?: number | null;
+  uvIndex?: number | null;
+  /** Chuva prevista no período, mm. */
+  precipMm?: number | null;
+  /** Rajada, km/h. */
+  windGust?: number | null;
 }
 
 export interface Station {
@@ -200,7 +216,12 @@ export interface ForecastBundle {
   hourlyAll: HourlyForecast[];
   daily: DailyForecast[];
   warnings: Warning[];
-  /** Qual a fonte da previsão: o endpoint horário ou a previsão diária documentada. */
-  forecastSource: 'aggregate' | 'daily';
+  /**
+   * Fonte da previsão: o endpoint horário do IPMA, a previsão diária documentada
+   * do IPMA, ou o Open-Meteo como reserva quando o IPMA não responde.
+   */
+  forecastSource: 'aggregate' | 'daily' | 'openmeteo';
+  /** Se os complementos do Open-Meteo (nuvens, pressão, UV, mm, rajadas) estão presentes. */
+  openMeteo: boolean;
   updatedAt: Date | null;
 }

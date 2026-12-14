@@ -14,7 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
-import { HumidityPage, RainPage, SunPage, TemperaturePage, WindPage } from '@/components/pages/DetailPages';
+import type { ForecastBundle } from '@/api/ipma.types';
+import { HumidityPage, RainPage, SkyPage, SunPage, TemperaturePage, WindPage } from '@/components/pages/DetailPages';
 import { NowPage } from '@/components/pages/NowPage';
 import type { PageProps } from '@/components/pages/shared';
 import { Scrubber } from '@/components/Scrubber';
@@ -25,12 +26,14 @@ import { useActiveLocation } from '@/state/LocationContext';
 import { useSettings } from '@/state/SettingsContext';
 import { FONTS } from '@/theme/fonts';
 
-const PAGES: { key: string; Component: (p: PageProps) => React.ReactNode }[] = [
+const PAGES: { key: string; Component: (p: PageProps) => React.ReactNode; available?: (b: ForecastBundle) => boolean }[] = [
   { key: 'agora', Component: NowPage },
   { key: 'temperatura', Component: TemperaturePage },
   { key: 'chuva', Component: RainPage },
   { key: 'vento', Component: WindPage },
   { key: 'sol', Component: SunPage },
+  // Nuvens e pressão só existem com o Open-Meteo.
+  { key: 'ceu', Component: SkyPage, available: (b) => b.openMeteo },
   { key: 'humidade', Component: HumidityPage },
 ];
 
@@ -54,7 +57,7 @@ export default function Home() {
     setPick({ locationId: location.id, mode: m, index: 0 });
   };
 
-  const pages = settings.minimal ? PAGES.slice(0, 1) : PAGES;
+  const pages = settings.minimal ? PAGES.slice(0, 1) : PAGES.filter((p) => !data || !p.available || p.available(data));
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const p = Math.round(e.nativeEvent.contentOffset.x / width);
     if (p !== page) {
@@ -97,7 +100,7 @@ export default function Home() {
           <View style={{ paddingHorizontal: 24, paddingTop: 4 }}>
             {timeline.length > 1 ? <Scrubber length={timeline.length} value={index} onChange={setIndex} /> : null}
             <ModeToggle mode={mode} onChange={setMode} disabled={data.hourly.length === 0} />
-            <Footer stale={status === 'error'} updatedAt={data.current.observation?.time ?? data.updatedAt} />
+            <Footer stale={status === 'error'} updatedAt={data.current.observation?.time ?? data.updatedAt} bundle={data} />
           </View>
         </>
       ) : status === 'loading' ? (
@@ -226,9 +229,12 @@ function ModeToggle({ mode, onChange, disabled }: { mode: TimelineMode; onChange
   );
 }
 
-function Footer({ stale, updatedAt }: { stale: boolean; updatedAt: Date | null }) {
+function Footer({ stale, updatedAt, bundle }: { stale: boolean; updatedAt: Date | null; bundle: ForecastBundle }) {
   const { theme } = useSettings();
-  const parts = ['Dados: IPMA', updatedAt ? `atualizado ${formatTime(updatedAt)}` : null].filter(Boolean);
+  // O Open-Meteo pede atribuição (CC BY 4.0).
+  const source =
+    bundle.forecastSource === 'openmeteo' ? 'Dados: Open-Meteo (IPMA indisponível)' : bundle.openMeteo ? 'Dados: IPMA + Open-Meteo' : 'Dados: IPMA';
+  const parts = [source, updatedAt ? `atualizado ${formatTime(updatedAt)}` : null].filter(Boolean);
   return (
     <View style={{ marginTop: 8, marginBottom: 4 }}>
       {stale ? (

@@ -10,6 +10,8 @@
  *   documentada e devolve `hourly: []`.
  */
 import { cached } from './cache';
+import { fetchJson, IpmaError } from './http';
+import { getOpenMeteo, mergeDailyExtras, mergeHourlyExtras, type OpenMeteoData } from './openmeteo';
 import type {
   DailyForecast,
   ForecastBundle,
@@ -31,9 +33,9 @@ import type {
 } from './ipma.types';
 
 export * from './ipma.types';
+export { fetchJson, IpmaError, type IpmaErrorKind } from './http';
 
 const BASE_URL = 'https://api.ipma.pt';
-const TIMEOUT_MS = 10_000;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -41,46 +43,8 @@ const DAY = 24 * HOUR;
 // Erros e pedidos
 // ---------------------------------------------------------------------------
 
-export type IpmaErrorKind = 'network' | 'timeout' | 'http' | 'format';
-
-export class IpmaError extends Error {
-  constructor(
-    public readonly kind: IpmaErrorKind,
-    message: string,
-    public readonly status?: number,
-  ) {
-    super(message);
-    this.name = 'IpmaError';
-  }
-}
-
-async function fetchJson<T>(path: string): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let response: Response;
-  try {
-    response = await fetch(BASE_URL + path, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    });
-  } catch (error) {
-    const aborted = (error as { name?: string })?.name === 'AbortError';
-    throw new IpmaError(aborted ? 'timeout' : 'network', `${path}: ${String(error)}`);
-  } finally {
-    clearTimeout(timer);
-  }
-  if (!response.ok) {
-    throw new IpmaError('http', `${path}: HTTP ${response.status}`, response.status);
-  }
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new IpmaError('format', `${path}: resposta não é JSON`);
-  }
-}
-
 function load<T>(path: string, ttlMs?: number) {
-  return cached(path, () => fetchJson<T>(path), { ttlMs });
+  return cached(path, () => fetchJson<T>(BASE_URL + path), { ttlMs });
 }
 
 // ---------------------------------------------------------------------------
@@ -425,34 +389,48 @@ async function optional<T>(promise: Promise<T>, fallback: T): Promise<T> {
  * Só lança erro se nem a previsão diária estiver disponível.
  */
 export async function getForecastBundle(location: Location, now = new Date()): Promise<ForecastBundle> {
-  const [aggregate, observation, warnings, uv] = await Promise.all([
+  const [aggregate, observation, warnings, uv, om] = await Promise.all([
     optional(getAggregateForecast(location.id), null),
     optional(getCurrentObservation(location.latitude, location.longitude, now), null),
     location.warningArea ? optional(getWarnings(location.warningArea, now), []) : Promise.resolve([]),
     optional(getUv(location.id), new Map<string, number>()),
+    optional<OpenMeteoData | null>(getOpenMeteo(location.latitude, location.longitude), null),
   ]);
 
   let daily: DailyForecast[];
-  let hourly: HourlyForecast[] = [];
-  let hourlyAll: HourlyForecast[] = [];
+  let allHours: HourlyForecast[] = [];
   let forecastSource: ForecastBundle['forecastSource'];
   let updatedAt: Date | null = null;
 
   if (aggregate && aggregate.daily.length > 0) {
     daily = aggregate.daily;
-    hourly = nextHours(aggregate.hourly, now, 24);
-    hourlyAll = nextHours(aggregate.hourly, now, 24 * 11);
+    allHours = mergeHourlyExtras(aggregate.hourly, om);
     forecastSource = 'aggregate';
     updatedAt = aggregate.updatedAt;
   } else {
-    daily = await getDailyForecast(location.id);
-    forecastSource = 'daily';
+    try {
+      daily = await getDailyForecast(location.id);
+      forecastSource = 'daily';
+      // Sem horas do IPMA, as do Open-Meteo dão pelo menos o slider das 24 horas.
+      if (om) allHours = om.hourly;
+    } catch (error) {
+      // O IPMA não responde de todo: o Open-Meteo serve de reserva.
+      if (!om || om.daily.length === 0) throw error;
+      daily = om.daily;
+      allHours = om.hourly;
+      forecastSource = 'openmeteo';
+    }
   }
 
+  const hourly = nextHours(allHours, now, 24);
+  const hourlyAll = nextHours(allHours, now, 24 * 11);
+
   const today = localIsoDate(now);
-  daily = daily
-    .filter((d) => d.date >= today)
-    .map((d) => ({ ...d, uvIndex: d.uvIndex ?? uv.get(d.date) ?? null }));
+  // UV: o do IPMA primeiro; o do Open-Meteo só preenche dias em falta.
+  daily = mergeDailyExtras(
+    daily.map((d) => ({ ...d, uvIndex: d.uvIndex ?? uv.get(d.date) ?? null })),
+    forecastSource === 'openmeteo' ? null : om,
+  ).filter((d) => d.date >= today);
 
   let current: ForecastBundle['current'];
   if (observation) {
@@ -463,7 +441,7 @@ export async function getForecastBundle(location: Location, now = new Date()): P
     current = { temperature: null, source: 'none', observation: null };
   }
 
-  return { location, current, hourly, hourlyAll, daily, warnings, forecastSource, updatedAt };
+  return { location, current, hourly, hourlyAll, daily, warnings, forecastSource, openMeteo: om !== null, updatedAt };
 }
 
 /** Lisboa, usada como localidade fixa até haver escolha de localidade. */
