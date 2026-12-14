@@ -1,8 +1,9 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { formatTemp } from '@/domain/format';
 import { phraseForDay, phraseForNow } from '@/domain/phrases';
 import { dayOf, nightAt, weekdayLong } from '@/domain/timeline';
+import { LEVEL_COLOR, LEVEL_NAME } from '@/domain/warnings';
 import { weatherType } from '@/domain/weatherTypes';
 import { useSettings } from '@/state/SettingsContext';
 import { FONTS } from '@/theme/fonts';
@@ -11,11 +12,9 @@ import { BigTemperature } from '../BigTemperature';
 import { WeatherIllustration } from '../illustrations/WeatherIllustration';
 import type { PageProps } from './shared';
 
-const LEVEL = { yellow: 'Aviso amarelo', orange: 'Aviso laranja', red: 'Aviso vermelho' } as const;
-const LEVEL_COLOR = { yellow: '#E8B21F', orange: '#EE7D22', red: '#E0362A' } as const;
 
 /** Página principal: ilustração, número grande, condição, resumo e frase. */
-export function NowPage({ bundle, timeline, index, now }: PageProps) {
+export function NowPage({ bundle, timeline, index, now, openPage }: PageProps) {
   const { theme, settings } = useSettings();
   const week = timeline.mode === 'semana';
   const h = week ? undefined : timeline.hours[index];
@@ -54,7 +53,7 @@ export function NowPage({ bundle, timeline, index, now }: PageProps) {
   // Chip: aviso do IPMA se houver; senão, resumo da chuva nas próximas 24 h.
   const warning = bundle.warnings[0];
   let chip: { text: string; dot: string } | null = null;
-  if (warning) chip = { text: `${LEVEL[warning.level]} · ${warning.type}`, dot: LEVEL_COLOR[warning.level] };
+  if (warning) chip = { text: `${LEVEL_NAME[warning.level]} · ${warning.type}`, dot: LEVEL_COLOR[warning.level] };
   else if (!week && bundle.hourly.length) {
     const wet = bundle.hourly.find((x) => (x.precipProbability ?? 0) >= 50);
     chip = wet
@@ -88,7 +87,11 @@ export function NowPage({ bundle, timeline, index, now }: PageProps) {
             </Text>
           ) : null}
           {chip ? (
-            <View
+            <Pressable
+              disabled={!warning || !openPage}
+              onPress={() => openPage?.('avisos')}
+              accessibilityRole={warning ? 'button' : undefined}
+              accessibilityHint={warning ? 'Ver os avisos' : undefined}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -102,7 +105,11 @@ export function NowPage({ bundle, timeline, index, now }: PageProps) {
             >
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: chip.dot }} />
               <Text style={{ fontFamily: FONTS.semibold, fontSize: 13, color: theme.ink }}>{chip.text}</Text>
-            </View>
+              {warning && bundle.warnings.length > 1 ? (
+                <Text style={{ fontFamily: FONTS.semibold, fontSize: 13, color: theme.muted }}>+{bundle.warnings.length - 1}</Text>
+              ) : null}
+              {warning ? <Text style={{ fontFamily: FONTS.semibold, fontSize: 13, color: theme.muted }}>›</Text> : null}
+            </Pressable>
           ) : null}
           {phrase ? (
             <Text

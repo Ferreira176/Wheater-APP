@@ -220,3 +220,51 @@ export function Droplet({ clay, size = 220 }: { clay: Palette; size?: number }) 
     </Floating>
   );
 }
+
+/** Sinal de aviso: triângulo arredondado em relevo, na cor do nível (ou na cor do tema se não houver avisos). */
+export function WarningSign({ color, clay, size = 220 }: { color: string | null; clay: Palette; size?: number }) {
+  const g = useGid();
+  const base: Palette = color ? [lighten(color, 0.45), color, darken(color, 0.45)] : clay;
+  // Triângulo de cantos arredondados, com uma face lateral mais escura para dar espessura.
+  const tri = 'M100 18 C108 18 112 22 116 29 L172 125 C177 134 172 142 162 142 L38 142 C28 142 23 134 28 125 L84 29 C88 22 92 18 100 18 Z';
+  return (
+    <Floating size={size}>
+      <Svg width={size} height={(size * 160) / 200} viewBox="0 0 200 160">
+        <Defs>
+          <Radial id={g('face')} palette={base} />
+          <LinearGradient id={g('side')} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={base[2]} />
+            <Stop offset="1" stopColor={darken(base[2], 0.4)} />
+          </LinearGradient>
+          <LinearGradient id={g('shine')} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
+            <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+          </LinearGradient>
+          <LinearGradient id={g('mark')} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#3A3A3F" />
+            <Stop offset="1" stopColor="#0E0E10" />
+          </LinearGradient>
+        </Defs>
+        <G transform="translate(0 6)">
+          <Path d={tri} fill={`url(#${g('side')})`} />
+        </G>
+        <Path d={tri} fill={`url(#${g('face')})`} />
+        {/* Brilho no topo e na aresta esquerda */}
+        <Path d="M100 26 C105 26 108 29 111 34 L128 64 C118 58 82 58 72 64 L89 34 C92 29 95 26 100 26 Z" fill={`url(#${g('shine')})`} />
+        {/* Ponto de exclamação em relevo */}
+        <Rect x={92} y={52} width={16} height={50} rx={8} fill={`url(#${g('mark')})`} />
+        <Rect x={95} y={55} width={4} height={30} rx={2} fill="#FFFFFF" opacity={0.25} />
+        <Ellipse cx={100} cy={120} rx={9} ry={9} fill={`url(#${g('mark')})`} />
+        <Ellipse cx={97} cy={117} rx={3} ry={2.4} fill="#FFFFFF" opacity={0.3} />
+      </Svg>
+    </Floating>
+  );
+}
+
+function mix(hex: string, target: number, amount: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => Math.round(c + (target - c) * amount));
+  return `#${ch.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+const lighten = (hex: string, a: number) => mix(hex, 255, a);
+const darken = (hex: string, a: number) => mix(hex, 0, a);

@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -17,6 +17,7 @@ import Svg, { Circle, Line, Path } from 'react-native-svg';
 import type { ForecastBundle } from '@/api/ipma.types';
 import { HumidityPage, RainPage, SkyPage, SunPage, TemperaturePage, WindPage } from '@/components/pages/DetailPages';
 import { NowPage } from '@/components/pages/NowPage';
+import { WarningsPage } from '@/components/pages/WarningsPage';
 import type { PageProps } from '@/components/pages/shared';
 import { Scrubber } from '@/components/Scrubber';
 import { formatTime } from '@/domain/format';
@@ -35,6 +36,7 @@ const PAGES: { key: string; Component: (p: PageProps) => React.ReactNode; availa
   // Nuvens e pressão só existem com o Open-Meteo.
   { key: 'ceu', Component: SkyPage, available: (b) => b.openMeteo },
   { key: 'humidade', Component: HumidityPage },
+  { key: 'avisos', Component: WarningsPage },
 ];
 
 export default function Home() {
@@ -67,6 +69,15 @@ export default function Home() {
   };
   const now = new Date();
 
+  const pager = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const openPage = (key: string) => {
+    const p = pages.findIndex((x) => x.key === key);
+    if (p < 0) return;
+    pager.current?.scrollTo({ x: p * width, animated: true });
+    setPage(p);
+    tick();
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
@@ -76,6 +87,7 @@ export default function Home() {
       {data && timeline ? (
         <>
           <ScrollView
+            ref={pager}
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
@@ -92,7 +104,7 @@ export default function Home() {
                 showsVerticalScrollIndicator={false}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.muted} />}
               >
-                <Component bundle={data} timeline={timeline} index={index} now={now} />
+                <Component bundle={data} timeline={timeline} index={index} now={now} openPage={openPage} />
               </ScrollView>
             ))}
           </ScrollView>

@@ -6,6 +6,8 @@ export interface PageProps {
   timeline: Timeline;
   index: number;
   now: Date;
+  /** Saltar para outra página (ex.: do aviso no ecrã principal para a página Avisos). */
+  openPage?: (key: string) => void;
 }
 
 export const pct = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v)}%`);

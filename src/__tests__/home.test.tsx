@@ -95,6 +95,7 @@ test('o ecrã principal mostra a condição, o aviso e as páginas de detalhe', 
   expect(screen.getAllByText('Vento').length).toBeGreaterThan(0);
   // Sem Open-Meteo não há página do céu.
   expect(screen.queryByText('Céu')).toBeNull();
+  expect(screen.getByText('Avisos')).toBeTruthy();
   expect(screen.getByText('Sol e lua')).toBeTruthy();
   expect(screen.getAllByText('Humidade').length).toBeGreaterThan(0);
   expect(screen.getByText('Nordeste')).toBeTruthy();
