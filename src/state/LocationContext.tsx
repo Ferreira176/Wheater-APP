@@ -20,11 +20,15 @@ interface LocationState {
   /** Distância do telemóvel à localidade IPMA escolhida pelo GPS, em km. */
   gpsDistanceKm: number | null;
   locations: Location[];
+  /** Lugares guardados pelo utilizador. */
+  saved: Location[];
   followGps: () => void;
   choose: (location: Location) => void;
+  toggleSaved: (location: Location) => void;
 }
 
 const STORAGE_KEY = 'wheater:location-mode:v1';
+const SAVED_KEY = 'wheater:saved-places:v1';
 const Ctx = createContext<LocationState | null>(null);
 
 async function findNearest(): Promise<{ location: Location; distanceKm: number } | 'denied'> {
@@ -44,12 +48,16 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const [gpsDistanceKm, setGpsDistanceKm] = useState<number | null>(null);
   const [gpsStatus, setGpsStatus] = useState<GpsStatus>('locating');
   const [locations, setLocations] = useState<Location[]>([]);
+  const [saved, setSaved] = useState<Location[]>([]);
 
   // Restaurar a escolha guardada
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => setMode(raw ? (JSON.parse(raw) as Mode) : { kind: 'gps' }))
       .catch(() => setMode({ kind: 'gps' }));
+    AsyncStorage.getItem(SAVED_KEY)
+      .then((raw) => raw && setSaved(JSON.parse(raw) as Location[]))
+      .catch(() => {});
     getLocations().then(setLocations).catch(() => setLocations([LISBOA]));
   }, []);
 
@@ -96,9 +104,16 @@ export function LocationProvider({ children }: { children: ReactNode }) {
         persist({ kind: 'gps' });
         setLocateRequest((n) => n + 1);
       },
+      saved,
       choose: (loc) => persist({ kind: 'fixed', location: loc }),
+      toggleSaved: (loc) =>
+        setSaved((prev) => {
+          const next = prev.some((p) => p.id === loc.id) ? prev.filter((p) => p.id !== loc.id) : [...prev, loc];
+          AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next)).catch(() => {});
+          return next;
+        }),
     };
-  }, [mode, gpsLocation, gpsStatus, gpsDistanceKm, locations]);
+  }, [mode, gpsLocation, gpsStatus, gpsDistanceKm, locations, saved]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 
 import type { ForecastBundle } from '@/api/ipma';
 import Home from '@/app/index';
+import { SettingsProvider } from '@/state/SettingsContext';
 
 const mockGetForecastBundle = jest.fn<(...args: unknown[]) => Promise<ForecastBundle>>();
 
@@ -26,13 +27,15 @@ const bundle: ForecastBundle = {
     time: new Date(Date.now() + i * 3600 * 1000),
     periodHours: 1 as const,
     temperature: 11 + i,
-    feelsLike: null,
-    precipProbability: i === 2 ? 40 : null,
+    feelsLike: 10 + i,
+    precipProbability: i === 2 ? 60 : null,
+    precipIntensity: i === 2 ? 1 : null,
     weatherType: 9,
-    windSpeed: null,
-    windDirection: null,
-    humidity: null,
+    windSpeed: 9,
+    windDirection: 'NE',
+    humidity: 80,
   })),
+  hourlyAll: [],
   daily: [
     {
       date: '2026-12-14',
@@ -73,23 +76,30 @@ beforeEach(() => {
   mockGetForecastBundle.mockReset();
 });
 
-test('o ecrã principal mostra temperatura, condição, horas, dias e aviso', async () => {
+const renderHome = () =>
+  render(
+    <SettingsProvider>
+      <Home />
+    </SettingsProvider>,
+  );
+
+test('o ecrã principal mostra a condição, o aviso e as páginas de detalhe', async () => {
   mockGetForecastBundle.mockResolvedValue(bundle);
-  await render(<Home />);
+  await renderHome();
   expect(await screen.findByText('Lisboa')).toBeTruthy();
-  expect(screen.getByLabelText('Temperatura atual 12°')).toBeTruthy();
-  expect(screen.getByText('Chuva')).toBeTruthy();
-  expect(screen.getByText('Próximas 24 horas')).toBeTruthy();
-  expect(screen.getByText('Agora')).toBeTruthy();
-  expect(screen.getByText('40%')).toBeTruthy();
-  expect(screen.getByText('Próximos 2 dias')).toBeTruthy();
-  expect(screen.getByText('Hoje')).toBeTruthy();
-  expect(screen.getByText('Amanhã')).toBeTruthy();
+  expect(screen.getAllByLabelText('Temperatura 12°').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Chuva')).toHaveLength(2); // condição (tipo 9) e título da página
   expect(screen.getByText('Aviso laranja · Agitação Marítima')).toBeTruthy();
+  expect(screen.getAllByText('Temperatura').length).toBeGreaterThan(0);
+  expect(screen.getByText('Vento')).toBeTruthy();
+  expect(screen.getByText('Sol e lua')).toBeTruthy();
+  expect(screen.getAllByText('Humidade').length).toBeGreaterThan(0);
+  expect(screen.getByText('Nordeste')).toBeTruthy();
+  expect(screen.getByText('SEMANA')).toBeTruthy();
 });
 
 test('sem ligação mostra uma mensagem para tentar outra vez', async () => {
   mockGetForecastBundle.mockRejectedValue(new Error('sem rede'));
-  await render(<Home />);
+  await renderHome();
   expect(await screen.findByText('Sem ligação ao IPMA.')).toBeTruthy();
 });
