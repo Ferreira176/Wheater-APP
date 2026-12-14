@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useColorScheme } from 'react-native';
 
 import { THEMES, type Theme, type ThemeId } from '@/theme/themes';
+import { updateWidgets } from '@/widget/sync';
 
 /** Definições da app, guardadas no telemóvel. */
 export interface Settings {
@@ -14,7 +15,8 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = { theme: 'auto', minimal: false, haptics: true };
-const KEY = 'wheater:settings:v1';
+export const SETTINGS_KEY = 'wheater:settings:v1';
+const KEY = SETTINGS_KEY;
 
 interface SettingsState {
   settings: Settings;
@@ -44,7 +46,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       update: (patch) =>
         setSettings((prev) => {
           const next = { ...prev, ...patch };
-          AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+          AsyncStorage.setItem(KEY, JSON.stringify(next))
+            // O tema dos widgets segue o da app.
+            .then(() => (patch.theme !== undefined ? updateWidgets() : undefined))
+            .catch(() => {});
           return next;
         }),
       tick: () => {

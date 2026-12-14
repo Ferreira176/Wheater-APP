@@ -2,8 +2,10 @@ import { useEffect, useId, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import Svg, { Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { moonPhase } from '@/domain/astro';
+import { moonPhase, moonShadowPath } from '@/domain/astro';
 import type { WeatherIcon } from '@/domain/weatherTypes';
+
+export { moonShadowPath };
 
 /**
  * Ilustrações "3D" do tempo em SVG, numa caixa de 200 x 160.
@@ -105,27 +107,6 @@ function bbox(balls: Ball[]) {
 }
 
 // Crateras da lua: [dx, dy, raio] em frações do raio da lua.
-/**
- * Forma da parte escura da lua para uma fase (0 = nova, 0,5 = cheia), ou null
- * perto da lua cheia. No hemisfério norte, a lua crescente é iluminada à direita.
- */
-export function moonShadowPath(phase: number, x: number, y: number, r: number): string | null {
-  const lit = (1 - Math.cos(2 * Math.PI * phase)) / 2;
-  if (lit > 0.97) return null;
-  const top = `${x.toFixed(2)} ${(y - r).toFixed(2)}`;
-  const bottom = `${x.toFixed(2)} ${(y + r).toFixed(2)}`;
-  if (lit < 0.03) return `M ${top} A ${r} ${r} 0 1 0 ${bottom} A ${r} ${r} 0 1 0 ${top} Z`;
-  const waxing = phase < 0.5;
-  const crescent = lit < 0.5;
-  const tx = Math.max(r * Math.abs(1 - 2 * lit), 0.01).toFixed(2);
-  // Lado escuro: à esquerda na crescente, à direita na minguante.
-  const outer = waxing ? 0 : 1;
-  // O terminador curva para o lado iluminado na fase crescente/minguante fina,
-  // e para o lado escuro na gibosa.
-  const term = waxing ? (crescent ? 0 : 1) : crescent ? 1 : 0;
-  return `M ${top} A ${r} ${r} 0 0 ${outer} ${bottom} A ${tx} ${r} 0 0 ${term} ${top} Z`;
-}
-
 const CRATERS = [
   [-0.35, -0.2, 0.22],
   [0.25, -0.38, 0.12],

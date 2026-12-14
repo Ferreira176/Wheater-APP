@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { getForecastBundle, type ForecastBundle, type Location } from '@/api/ipma';
+import { updateWidgets } from '@/widget/sync';
 
 type State =
   | { status: 'loading'; data: null; error: null }
@@ -12,7 +13,8 @@ type State =
  * Carrega a previsão de uma localidade e volta a pedir quando a app regressa
  * ao primeiro plano. A cache de 30 minutos em api/ipma.ts evita pedidos a mais.
  */
-export function useForecast(location: Location) {
+export function useForecast(location: Location, options: { syncWidgets?: boolean } = {}) {
+  const { syncWidgets = false } = options;
   const [state, setState] = useState<State>({ status: 'loading', data: null, error: null });
   const [refreshing, setRefreshing] = useState(false);
   const requestId = useRef(0);
@@ -25,13 +27,17 @@ export function useForecast(location: Location) {
     );
     try {
       const data = await getForecastBundle(location);
-      if (id === requestId.current) setState({ status: 'ready', data, error: null });
+      if (id === requestId.current) {
+        setState({ status: 'ready', data, error: null });
+        // Os widgets mostram o mesmo lugar que a app: atualizá-los com estes dados.
+        if (syncWidgets) updateWidgets().catch(() => {});
+      }
     } catch (error) {
       if (id !== requestId.current) return;
       setState((prev) => ({ status: 'error', data: prev.data, error: error as Error }));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.id]);
+  }, [location.id, syncWidgets]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);

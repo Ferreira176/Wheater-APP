@@ -39,3 +39,24 @@ export function moonPhaseName(phase: number): string {
   ];
   return names[Math.round(phase * 8) % 8];
 }
+
+/**
+ * Forma da parte escura da lua para uma fase (0 = nova, 0,5 = cheia), ou null
+ * perto da lua cheia. No hemisfério norte, a lua crescente é iluminada à direita.
+ */
+export function moonShadowPath(phase: number, x: number, y: number, r: number): string | null {
+  const lit = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+  if (lit > 0.97) return null;
+  const top = `${x.toFixed(2)} ${(y - r).toFixed(2)}`;
+  const bottom = `${x.toFixed(2)} ${(y + r).toFixed(2)}`;
+  if (lit < 0.03) return `M ${top} A ${r} ${r} 0 1 0 ${bottom} A ${r} ${r} 0 1 0 ${top} Z`;
+  const waxing = phase < 0.5;
+  const crescent = lit < 0.5;
+  const tx = Math.max(r * Math.abs(1 - 2 * lit), 0.01).toFixed(2);
+  // Lado escuro: à esquerda na crescente, à direita na minguante.
+  const outer = waxing ? 0 : 1;
+  // O terminador curva para o lado iluminado na fase crescente/minguante fina,
+  // e para o lado escuro na gibosa.
+  const term = waxing ? (crescent ? 0 : 1) : crescent ? 1 : 0;
+  return `M ${top} A ${r} ${r} 0 0 ${outer} ${bottom} A ${tx} ${r} 0 0 ${term} ${top} Z`;
+}

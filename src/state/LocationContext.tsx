@@ -10,12 +10,12 @@ import { getLocations, LISBOA, nearest, type Location } from '@/api/ipma';
  * A escolha fica guardada entre aberturas da app.
  */
 
-type Mode = { kind: 'gps' } | { kind: 'fixed'; location: Location };
+export type LocationMode = { kind: 'gps' } | { kind: 'fixed'; location: Location };
 export type GpsStatus = 'locating' | 'ready' | 'denied' | 'error';
 
 interface LocationState {
   location: Location;
-  mode: Mode['kind'];
+  mode: LocationMode['kind'];
   gpsStatus: GpsStatus;
   /** Distância do telemóvel à localidade IPMA escolhida pelo GPS, em km. */
   gpsDistanceKm: number | null;
@@ -27,8 +27,10 @@ interface LocationState {
   toggleSaved: (location: Location) => void;
 }
 
-const STORAGE_KEY = 'wheater:location-mode:v1';
-const SAVED_KEY = 'wheater:saved-places:v1';
+export const STORAGE_KEY = 'wheater:location-mode:v1';
+export const SAVED_KEY = 'wheater:saved-places:v1';
+/** Último concelho encontrado pelo GPS: os widgets usam-no (não pedem GPS em segundo plano). */
+export const LAST_GPS_KEY = 'wheater:last-gps-location:v1';
 const Ctx = createContext<LocationState | null>(null);
 
 async function findNearest(): Promise<{ location: Location; distanceKm: number } | 'denied'> {
@@ -43,7 +45,7 @@ async function findNearest(): Promise<{ location: Location; distanceKm: number }
 }
 
 export function LocationProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<LocationMode | null>(null);
   const [gpsLocation, setGpsLocation] = useState<Location | null>(null);
   const [gpsDistanceKm, setGpsDistanceKm] = useState<number | null>(null);
   const [gpsStatus, setGpsStatus] = useState<GpsStatus>('locating');
@@ -53,10 +55,14 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   // Restaurar a escolha guardada
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => setMode(raw ? (JSON.parse(raw) as Mode) : { kind: 'gps' }))
+      .then((raw) => setMode(raw ? (JSON.parse(raw) as LocationMode) : { kind: 'gps' }))
       .catch(() => setMode({ kind: 'gps' }));
     AsyncStorage.getItem(SAVED_KEY)
       .then((raw) => raw && setSaved(JSON.parse(raw) as Location[]))
+      .catch(() => {});
+    // Mostrar logo o último lugar do GPS enquanto se procura a posição atual.
+    AsyncStorage.getItem(LAST_GPS_KEY)
+      .then((raw) => raw && setGpsLocation((prev) => prev ?? (JSON.parse(raw) as Location)))
       .catch(() => {});
     getLocations().then(setLocations).catch(() => setLocations([LISBOA]));
   }, []);
@@ -75,6 +81,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
           return;
         }
         setGpsLocation((prev) => (prev?.id === result.location.id ? prev : result.location));
+        AsyncStorage.setItem(LAST_GPS_KEY, JSON.stringify(result.location)).catch(() => {});
         setGpsDistanceKm(result.distanceKm);
         setGpsStatus('ready');
       })
@@ -86,7 +93,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     };
   }, [mode, locateRequest]);
 
-  const persist = (next: Mode) => {
+  const persist = (next: LocationMode) => {
     setMode(next);
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
   };

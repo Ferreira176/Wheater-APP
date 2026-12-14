@@ -43,7 +43,7 @@ export default function Home() {
   const { theme, settings, tick } = useSettings();
   const { width } = useWindowDimensions();
   const { location, mode: locMode, gpsStatus } = useActiveLocation();
-  const { status, data, error, refreshing, refresh } = useForecast(location);
+  const { status, data, error, refreshing, refresh } = useForecast(location, { syncWidgets: true });
 
   const [page, setPage] = useState(0);
   // Hora/dia escolhidos no slider; voltam a "agora" ao mudar de localidade.
