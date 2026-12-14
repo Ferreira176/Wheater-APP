@@ -25,6 +25,7 @@ import locations from './fixtures/locations.json';
 import observations from './fixtures/observations.json';
 import stations from './fixtures/stations.json';
 import uv from './fixtures/uv.json';
+import ecmwf from './fixtures/ecmwf-lisboa.json';
 import openmeteo from './fixtures/openmeteo-lisboa.json';
 import warnings from './fixtures/warnings.json';
 
@@ -153,7 +154,9 @@ describe('getForecastBundle', () => {
     openMeteoUp = false;
     globalThis.fetch = jest.fn(async (input: string | URL | Request) => {
       if (String(input).startsWith('https://api.open-meteo.com/')) {
-        return openMeteoUp ? new Response(JSON.stringify(openmeteo), { status: 200 }) : new Response('erro', { status: 503 });
+        if (!openMeteoUp) return new Response('erro', { status: 503 });
+        const body = String(input).includes('/v1/ecmwf') ? ecmwf : openmeteo;
+        return new Response(JSON.stringify(body), { status: 200 });
       }
       const path = String(input).replace('https://api.ipma.pt', '');
       if (failing.includes(path) || !(path in responses)) {

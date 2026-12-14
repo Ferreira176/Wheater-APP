@@ -6,12 +6,15 @@ import {
   mergeDailyExtras,
   mergeHourlyExtras,
   normalizeOpenMeteo,
+  ecmwfSkyUrl,
   openMeteoUrl,
+  type RawSky,
   windClassFromKmh,
   wmoToIpma,
   type RawOpenMeteo,
 } from '@/api/openmeteo';
 
+import ecmwf from './fixtures/ecmwf-lisboa.json';
 import raw from './fixtures/openmeteo-lisboa.json';
 
 const om = normalizeOpenMeteo(raw as RawOpenMeteo);
@@ -56,6 +59,21 @@ describe('normalizeOpenMeteo', () => {
   test('dias com data local, chuva total e nuvens médias', () => {
     expect(om.daily.map((d) => d.date).slice(0, 3)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16']);
     expect(om.daily[2]).toMatchObject({ precipSum: 28.8, windGustMax: 55, cloudCover: 100, windClass: 2 });
+  });
+
+  test('as nuvens e a visibilidade do ECMWF substituem as do pedido principal', () => {
+    const withSky = normalizeOpenMeteo(raw as RawOpenMeteo, ecmwf as RawSky);
+    expect(withSky.hourly[4]).toMatchObject({ cloudCover: 90, cloudLow: 85, visibility: 600 });
+    expect(withSky.hourly[12]).toMatchObject({ cloudCover: 20, visibility: 24000 });
+    expect(om.hourly[4]).toMatchObject({ cloudCover: 40, cloudLow: null });
+    expect(ecmwfSkyUrl(38.766, -9.1286)).toContain('models=ecmwf_ifs');
+  });
+
+  test('a rajada nunca fica abaixo do vento médio', () => {
+    const r = JSON.parse(JSON.stringify(raw)) as RawOpenMeteo;
+    r.hourly!.wind_gusts_10m![0] = 5;
+    r.hourly!.wind_speed_10m![0] = 9;
+    expect(normalizeOpenMeteo(r).hourly[0].windGust).toBe(9);
   });
 
   test('resposta sem horas é erro de formato', () => {

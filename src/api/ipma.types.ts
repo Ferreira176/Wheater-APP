@@ -164,6 +164,10 @@ export interface HourlyForecast {
   // Complementos do Open-Meteo (ausentes ou null quando o Open-Meteo falha).
   /** Nebulosidade, 0 a 100 %. */
   cloudCover?: number | null;
+  /** Nuvens baixas (inclui nevoeiro), 0 a 100 %. */
+  cloudLow?: number | null;
+  /** Visibilidade, em metros. */
+  visibility?: number | null;
   /** Pressão ao nível do mar, hPa. */
   pressure?: number | null;
   uvIndex?: number | null;

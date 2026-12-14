@@ -283,8 +283,24 @@ function pressureTrend(now: number | null | undefined, later: number | null | un
   return 'Estável';
 }
 
-/** Nuvens e pressão (do Open-Meteo). */
-export function SkyPage({ bundle, timeline, index }: PageProps) {
+/** Visibilidade em km, com aviso de nevoeiro/neblina. */
+export function visibilityText(m: number | null | undefined): string {
+  if (m == null) return '–';
+  const km = m / 1000;
+  const v = km < 10 ? km.toFixed(1).replace('.', ',') : String(Math.round(km));
+  if (m < 1000) return `${v} km · nevoeiro`;
+  if (m < 5000) return `${v} km · neblina`;
+  return `${v} km`;
+}
+
+function skyIcon(cover: number | null, visibility: number | null | undefined) {
+  if (visibility != null && visibility < 1000) return 'fog' as const;
+  const c = cover ?? 50;
+  return c < 15 ? ('clear' as const) : c < 60 ? ('partly' as const) : ('cloudy' as const);
+}
+
+/** Nuvens, nevoeiro e pressão (do Open-Meteo / ECMWF). */
+export function SkyPage({ bundle, timeline, index, now }: PageProps) {
   const theme = useTheme();
   if (timeline.mode === 'semana') {
     const d = timeline.days[index];
@@ -292,12 +308,13 @@ export function SkyPage({ bundle, timeline, index }: PageProps) {
     const cover = d?.cloudCover ?? null;
     return (
       <DetailPage
-        art={<WeatherIllustration icon={(cover ?? 50) < 15 ? 'clear' : (cover ?? 50) < 60 ? 'partly' : 'cloudy'} clay={theme.clay} size={210} />}
+        art={<WeatherIllustration icon={skyIcon(cover, null)} clay={theme.clay} size={210} />}
         title="Céu"
         rows={[
           { label: 'Nuvens (média)', value: pct(cover) },
           { label: 'Céu', value: cloudName(cover) ?? '–' },
           { label: 'Pressão média', value: hpa(pressures[index]) },
+          { label: 'Lua', value: d ? moonPhaseName(moonPhase(new Date(`${d.date}T22:00:00`))) : '–' },
         ]}
         chart={
           <LineChart series={[{ values: timeline.days.map((x) => x.cloudCover ?? null), bars: true }]} labels={timeline.labels} selected={index} min={0} max={100} unit="%" />
@@ -308,26 +325,33 @@ export function SkyPage({ bundle, timeline, index }: PageProps) {
   const h = timeline.hours[index];
   const cover = h?.cloudCover ?? null;
   const night = h ? nightAt(bundle, h.time) : false;
+  const rows: Row[] = [
+    { label: 'Nuvens', value: pct(cover) },
+    ...(h?.cloudLow != null ? [{ label: 'Nuvens baixas', value: pct(h.cloudLow) }] : []),
+    ...(h?.visibility != null ? [{ label: 'Visibilidade', value: visibilityText(h.visibility) }] : []),
+    { label: 'Pressão', value: hpa(h?.pressure) },
+    { label: 'Tendência', value: pressureTrend(h?.pressure, timeline.hours[index + 3]?.pressure) ?? '–' },
+    { label: 'Lua', value: moonPhaseName(moonPhase(h?.time ?? now)) },
+  ];
   return (
     <DetailPage
-      art={
-        <WeatherIllustration
-          icon={(cover ?? 50) < 15 ? 'clear' : (cover ?? 50) < 60 ? 'partly' : 'cloudy'}
-          night={night}
-          clay={theme.clay}
-          size={210}
-          date={h?.time}
-        />
-      }
+      art={<WeatherIllustration icon={skyIcon(cover, h?.visibility)} night={night} clay={theme.clay} size={210} date={h?.time} />}
       title="Céu"
-      rows={[
-        { label: 'Nuvens', value: pct(cover) },
-        { label: 'Céu', value: cloudName(cover) ?? '–' },
-        { label: 'Pressão', value: hpa(h?.pressure) },
-        { label: 'Tendência', value: pressureTrend(h?.pressure, timeline.hours[index + 3]?.pressure) ?? '–' },
-      ]}
+      rows={rows}
       chart={
-        <LineChart series={[{ values: timeline.hours.map((x) => x.cloudCover ?? null) }]} labels={timeline.labels} selected={index} min={0} max={100} unit="%" />
+        <LineChart
+          series={[
+            { values: timeline.hours.map((x) => x.cloudCover ?? null), label: 'Nuvens' },
+            ...(timeline.hours.some((x) => x.cloudLow != null)
+              ? [{ values: timeline.hours.map((x) => x.cloudLow ?? null), secondary: true, label: 'Baixas' }]
+              : []),
+          ]}
+          labels={timeline.labels}
+          selected={index}
+          min={0}
+          max={100}
+          unit="%"
+        />
       }
     />
   );

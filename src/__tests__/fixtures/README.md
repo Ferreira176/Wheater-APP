@@ -5,3 +5,6 @@ mas com menos entradas para os testes serem fáceis de ler.
 `openmeteo-lisboa.json` é sintética (o Open-Meteo não é acessível no ambiente de
 desenvolvimento): segue a forma documentada da resposta com `timeformat=unixtime`
 e `timezone=auto`, com 10 dias horários e chuva no dia 16.
+
+`ecmwf-lisboa.json` também é sintética: nuvens e visibilidade do pedido ao modelo do ECMWF,
+com nevoeiro entre as 3 h e as 8 h.

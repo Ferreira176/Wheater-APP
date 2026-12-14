@@ -12,6 +12,12 @@ import { fetchJson, IpmaError } from './http';
 import type { DailyForecast, HourlyForecast } from './ipma.types';
 
 const BASE_URL = 'https://api.open-meteo.com/v1/forecast';
+/**
+ * Nuvens e visibilidade vêm do modelo do ECMWF (IFS HRES 9 km): o "best match"
+ * do Open-Meteo para Portugal tende a falhar as nuvens baixas e o nevoeiro.
+ */
+const ECMWF_URL = 'https://api.open-meteo.com/v1/ecmwf';
+const SKY = ['cloud_cover', 'cloud_cover_low', 'visibility'] as const;
 const HOUR = 60 * 60 * 1000;
 
 const HOURLY = [
@@ -50,6 +56,10 @@ export interface RawOpenMeteo {
   daily?: Series<(typeof DAILY)[number]>;
 }
 
+export interface RawSky {
+  hourly?: Series<(typeof SKY)[number]>;
+}
+
 export interface OpenMeteoData {
   hourly: HourlyForecast[];
   daily: DailyForecast[];
@@ -67,6 +77,19 @@ export function openMeteoUrl(latitude: number, longitude: number): string {
     'wind_speed_unit=kmh',
   ];
   return `${BASE_URL}?${params.join('&')}`;
+}
+
+export function ecmwfSkyUrl(latitude: number, longitude: number): string {
+  const params = [
+    `latitude=${latitude.toFixed(3)}`,
+    `longitude=${longitude.toFixed(3)}`,
+    `hourly=${SKY.join(',')}`,
+    'models=ecmwf_ifs',
+    'timezone=auto',
+    'timeformat=unixtime',
+    'forecast_days=10',
+  ];
+  return `${ECMWF_URL}?${params.join('&')}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -126,8 +149,15 @@ function intensityFromMm(mm: number | null): number | null {
 // Normalização
 // ---------------------------------------------------------------------------
 
-export function normalizeOpenMeteo(raw: RawOpenMeteo): OpenMeteoData {
+export function normalizeOpenMeteo(raw: RawOpenMeteo, sky?: RawSky | null): OpenMeteoData {
   const h = raw.hourly ?? {};
+  // Nuvens do ECMWF por hora (unixtime), quando disponíveis.
+  const skyAt = new Map<number, { cover: number | null; low: number | null; vis: number | null }>();
+  const sh = sky?.hourly;
+  (sh?.time ?? []).forEach((t, i) => {
+    if (typeof t !== 'number') return;
+    skyAt.set(t, { cover: val(sh?.cloud_cover?.[i]), low: val(sh?.cloud_cover_low?.[i]), vis: val(sh?.visibility?.[i]) });
+  });
   const times = h.time ?? [];
   if (!Array.isArray(times) || times.length === 0) {
     throw new IpmaError('format', 'open-meteo: sem dados horários');
@@ -138,6 +168,9 @@ export function normalizeOpenMeteo(raw: RawOpenMeteo): OpenMeteoData {
   times.forEach((t, i) => {
     if (typeof t !== 'number') return;
     const mm = at('precipitation', i);
+    const sk = skyAt.get(t);
+    const speed = at('wind_speed_10m', i);
+    const gust = at('wind_gusts_10m', i);
     hourly.push({
       time: new Date(t * 1000),
       periodHours: 1,
@@ -146,14 +179,17 @@ export function normalizeOpenMeteo(raw: RawOpenMeteo): OpenMeteoData {
       precipProbability: at('precipitation_probability', i),
       precipIntensity: intensityFromMm(mm),
       weatherType: wmoToIpma(at('weather_code', i)),
-      windSpeed: at('wind_speed_10m', i),
+      windSpeed: speed,
       windDirection: degToCompass(at('wind_direction_10m', i)),
       humidity: at('relative_humidity_2m', i),
-      cloudCover: at('cloud_cover', i),
+      cloudCover: sk?.cover ?? at('cloud_cover', i),
+      cloudLow: sk ? sk.low : null,
+      visibility: sk ? sk.vis : null,
       pressure: at('pressure_msl', i),
       uvIndex: at('uv_index', i),
       precipMm: mm,
-      windGust: at('wind_gusts_10m', i),
+      // A rajada nunca é menor do que o vento médio.
+      windGust: gust !== null && speed !== null ? Math.max(gust, speed) : gust,
     });
   });
 
@@ -187,10 +223,14 @@ export function normalizeOpenMeteo(raw: RawOpenMeteo): OpenMeteoData {
 }
 
 export async function getOpenMeteo(latitude: number, longitude: number): Promise<OpenMeteoData> {
-  const url = openMeteoUrl(latitude, longitude);
-  const key = `open-meteo:${latitude.toFixed(3)},${longitude.toFixed(3)}`;
-  const { value } = await cached(key, () => fetchJson<RawOpenMeteo>(url), { ttlMs: 30 * 60 * 1000 });
-  return normalizeOpenMeteo(value);
+  const where = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
+  const ttlMs = 30 * 60 * 1000;
+  const [main, sky] = await Promise.all([
+    cached(`open-meteo:${where}`, () => fetchJson<RawOpenMeteo>(openMeteoUrl(latitude, longitude)), { ttlMs }),
+    // Opcional: sem o ECMWF ficam as nuvens do pedido principal.
+    cached(`open-meteo-ecmwf:${where}`, () => fetchJson<RawSky>(ecmwfSkyUrl(latitude, longitude)), { ttlMs }).catch(() => null),
+  ]);
+  return normalizeOpenMeteo(main.value, sky?.value ?? null);
 }
 
 // ---------------------------------------------------------------------------
@@ -217,10 +257,13 @@ export function mergeHourlyExtras(ipma: HourlyForecast[], om: OpenMeteoData | nu
     return {
       ...h,
       cloudCover: first.cloudCover ?? null,
+      cloudLow: first.cloudLow ?? null,
+      visibility: first.visibility ?? null,
       pressure: first.pressure ?? null,
       uvIndex: first.uvIndex ?? null,
       precipMm: mm.length ? mm.reduce((a, b) => a + b, 0) : null,
-      windGust: gusts.length ? Math.max(...gusts) : null,
+      // Rajada nunca abaixo do vento médio do IPMA.
+      windGust: gusts.length ? Math.max(...gusts, h.windSpeed ?? 0) : null,
     };
   });
 }

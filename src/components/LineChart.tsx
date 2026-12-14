@@ -31,6 +31,56 @@ interface Props {
 
 const RIGHT = 34;
 const TOP = 22;
+/** Margem à esquerda para o ponto da primeira hora não ficar cortado. */
+const LEFT = 10;
+/** Distância mínima entre rótulos do eixo, em px (para "Agora" não tapar "00"). */
+const LABEL_GAP = 40;
+
+type Pt = [number, number];
+
+/**
+ * Curva suave que passa por todos os pontos sem inventar picos
+ * (interpolação cúbica monótona de Fritsch–Carlson).
+ */
+export function smoothPath(pts: Pt[]): string {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  const n = pts.length;
+  const dx: number[] = [];
+  const slope: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1][0] - pts[i][0]);
+    slope.push((pts[i + 1][1] - pts[i][1]) / (dx[i] || 1));
+  }
+  const t: number[] = [slope[0]];
+  for (let i = 1; i < n - 1; i++) {
+    t.push(slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2);
+  }
+  t.push(slope[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (slope[i] === 0) {
+      t[i] = 0;
+      t[i + 1] = 0;
+      continue;
+    }
+    const a = t[i] / slope[i];
+    const b = t[i + 1] / slope[i];
+    const h = a * a + b * b;
+    if (h > 9) {
+      const k = 3 / Math.sqrt(h);
+      t[i] = k * a * slope[i];
+      t[i + 1] = k * b * slope[i];
+    }
+  }
+  let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const h = dx[i] / 3;
+    d += ` C ${(x0 + h).toFixed(1)} ${(y0 + t[i] * h).toFixed(1)} ${(x1 - h).toFixed(1)} ${(y1 - t[i + 1] * h).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  }
+  return d;
+}
 
 /** Gráfico de linha simples, com o ponto da hora/dia escolhido no slider. */
 export function LineChart({ series, labels, selected, min, max, height = 130, zero, unit = '' }: Props) {
@@ -47,23 +97,36 @@ export function LineChart({ series, labels, selected, min, max, height = 130, ze
     lo -= 1;
   }
   const plotW = Math.max(width - RIGHT, 1);
-  const bottom = height - 4;
-  const x = (i: number) => (n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+  const bottom = height - 8;
+  const span = Math.max(plotW - LEFT - 8, 1);
+  const x = (i: number) => (n <= 1 ? plotW / 2 : LEFT + (i / (n - 1)) * span);
   const y = (v: number) => bottom - ((v - lo) / (hi - lo)) * (bottom - TOP);
 
+  // Barras estreitas o suficiente para a primeira não sair do gráfico.
+  const barW = Math.min(Math.max(span / n - 3, 3), LEFT * 2);
+
+  // Cada troço sem falhas é desenhado como uma curva suave.
   const pathOf = (values: (number | null)[]) => {
-    let d = '';
-    let pen = false;
+    const runs: Pt[][] = [];
+    let run: Pt[] = [];
     values.forEach((v, i) => {
       if (v === null) {
-        pen = false;
+        if (run.length) runs.push(run);
+        run = [];
         return;
       }
-      d += `${pen ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
-      pen = true;
+      run.push([x(i), y(v)]);
     });
-    return d;
+    if (run.length) runs.push(run);
+    return runs.map(smoothPath).join(' ');
   };
+
+  // Rótulos do eixo sem se sobreporem: o primeiro ("Agora"/"Hoje") ganha.
+  const shown: AxisLabel[] = [];
+  for (const l of labels) {
+    const prev = shown[shown.length - 1];
+    if (!prev || x(l.index) - x(prev.index) >= LABEL_GAP) shown.push(l);
+  }
 
   const first = series[0];
   const selValue = first?.values[selected] ?? null;
@@ -74,12 +137,12 @@ export function LineChart({ series, labels, selected, min, max, height = 130, ze
     <View>
       <View style={{ height: 16, marginRight: RIGHT }}>
         {width > 0
-          ? labels.map((l) => (
+          ? shown.map((l) => (
               <Text
                 key={l.index}
                 style={{
                   position: 'absolute',
-                  left: Math.min(Math.max(x(l.index) - (l.index === 0 ? 0 : 12), 0), plotW - 24),
+                  left: Math.min(Math.max(x(l.index) - (l.index === 0 ? LEFT : 12), 0), plotW - 24),
                   fontFamily: l.index === 0 ? FONTS.monoMedium : FONTS.mono,
                   fontSize: 11,
                   color: l.index === 0 ? theme.ink : theme.muted,
@@ -95,7 +158,7 @@ export function LineChart({ series, labels, selected, min, max, height = 130, ze
           <Svg width={width} height={height}>
             <Line x1={x(selected)} x2={x(selected)} y1={0} y2={height} stroke={theme.line} strokeWidth={1.5} />
             {zero !== undefined && zero > lo && zero < hi ? (
-              <Line x1={0} x2={plotW} y1={y(zero)} y2={y(zero)} stroke={theme.line} strokeDasharray="4 4" />
+              <Line x1={LEFT} x2={plotW} y1={y(zero)} y2={y(zero)} stroke={theme.line} strokeDasharray="4 4" />
             ) : null}
             {series.map((s, k) =>
               s.bars ? (
@@ -103,9 +166,9 @@ export function LineChart({ series, labels, selected, min, max, height = 130, ze
                   v !== null && v > lo ? (
                     <Rect
                       key={`${k}-${i}`}
-                      x={x(i) - Math.max(plotW / n / 2 - 1.5, 1.5)}
+                      x={x(i) - barW / 2}
                       y={y(v)}
-                      width={Math.max(plotW / n - 3, 3)}
+                      width={barW}
                       height={bottom - y(v)}
                       rx={2}
                       fill={s.color ?? theme.ink}
