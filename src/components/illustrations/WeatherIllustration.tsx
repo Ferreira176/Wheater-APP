@@ -13,16 +13,17 @@ import type { WeatherIcon } from '@/domain/weatherTypes';
 
 type Palette = readonly [highlight: string, base: string, shade: string];
 
-const PALETTES = {
+const BASE_PALETTES = {
   sun: ['#FF9A7A', '#F0362A', '#A9140D'],
   moon: ['#FFFDF4', '#E7E1CB', '#A9A189'],
-  dark: ['#76767C', '#2B2B30', '#0B0B0D'],
   light: ['#FFFFFF', '#E6E7EC', '#B4B6C0'],
   drop: ['#CFE2FF', '#4C8DF6', '#1B4FBF'],
   ice: ['#FFFFFF', '#CFE6FA', '#8DB6DA'],
 } as const satisfies Record<string, Palette>;
 
-type PaletteName = keyof typeof PALETTES;
+const DEFAULT_CLAY: Palette = ['#76767C', '#2B2B30', '#0B0B0D'];
+
+type PaletteName = keyof typeof BASE_PALETTES | 'dark';
 
 interface Ball {
   x: number;
@@ -105,6 +106,8 @@ function Drop({ x, y, size, fill }: { x: number; y: number; size: number; fill: 
 }
 
 interface Props {
+  /** Cores das esferas escuras (vêm do tema). */
+  clay?: Palette;
   icon: WeatherIcon;
   night?: boolean;
   size?: number;
@@ -112,7 +115,8 @@ interface Props {
   animated?: boolean;
 }
 
-export function WeatherIllustration({ icon, night = false, size = 220, animated = false }: Props) {
+export function WeatherIllustration({ icon, night = false, size = 220, animated = false, clay = DEFAULT_CLAY }: Props) {
+  const PALETTES: Record<PaletteName, Palette> = { ...BASE_PALETTES, dark: clay };
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const { balls, extras } = scene(icon, night);
   const used = new Set<PaletteName>([...balls.map((b) => b.p), ...(extras === 'drops' || extras === 'drizzle' ? (['drop'] as const) : []), ...(extras === 'snow' ? (['light'] as const) : [])]);
