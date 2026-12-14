@@ -1,3 +1,4 @@
+import { Anton_400Regular } from '@expo-google-fonts/anton';
 import {
   Inter_200ExtraLight,
   Inter_300Light,
@@ -5,8 +6,9 @@ import {
   Inter_500Medium,
 } from '@expo-google-fonts/inter';
 
-/** Pesos da Inter usados na app; os nomes têm de bater certo com `fontFamily` em tailwind.config.js. */
-export const interFonts = {
+/** Fontes da app; os nomes têm de bater certo com `fontFamily` em tailwind.config.js e BigTemperature. */
+export const appFonts = {
+  Anton_400Regular,
   Inter_200ExtraLight,
   Inter_300Light,
   Inter_400Regular,
