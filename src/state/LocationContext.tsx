@@ -1,0 +1,110 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ExpoLocation from 'expo-location';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import { getLocations, LISBOA, nearest, type Location } from '@/api/ipma';
+
+/**
+ * Localidade ativa. Por omissão segue o GPS do telemóvel (localidade IPMA mais
+ * próxima); o utilizador pode fixar uma localidade no ecrã de localidades.
+ * A escolha fica guardada entre aberturas da app.
+ */
+
+type Mode = { kind: 'gps' } | { kind: 'fixed'; location: Location };
+export type GpsStatus = 'locating' | 'ready' | 'denied' | 'error';
+
+interface LocationState {
+  location: Location;
+  mode: Mode['kind'];
+  gpsStatus: GpsStatus;
+  /** Distância do telemóvel à localidade IPMA escolhida pelo GPS, em km. */
+  gpsDistanceKm: number | null;
+  locations: Location[];
+  followGps: () => void;
+  choose: (location: Location) => void;
+}
+
+const STORAGE_KEY = 'wheater:location-mode:v1';
+const Ctx = createContext<LocationState | null>(null);
+
+async function findNearest(): Promise<{ location: Location; distanceKm: number } | 'denied'> {
+  const { granted } = await ExpoLocation.requestForegroundPermissionsAsync();
+  if (!granted) return 'denied';
+  const position =
+    (await ExpoLocation.getLastKnownPositionAsync({ maxAge: 15 * 60 * 1000 })) ??
+    (await ExpoLocation.getCurrentPositionAsync({ accuracy: ExpoLocation.Accuracy.Balanced }));
+  const list = await getLocations().catch(() => [LISBOA]);
+  const [best] = nearest(list, position.coords.latitude, position.coords.longitude);
+  return { location: best, distanceKm: best.distanceKm };
+}
+
+export function LocationProvider({ children }: { children: ReactNode }) {
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [gpsLocation, setGpsLocation] = useState<Location | null>(null);
+  const [gpsDistanceKm, setGpsDistanceKm] = useState<number | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<GpsStatus>('locating');
+  const [locations, setLocations] = useState<Location[]>([]);
+
+  // Restaurar a escolha guardada
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => setMode(raw ? (JSON.parse(raw) as Mode) : { kind: 'gps' }))
+      .catch(() => setMode({ kind: 'gps' }));
+    getLocations().then(setLocations).catch(() => setLocations([LISBOA]));
+  }, []);
+
+  // Incrementa para voltar a pedir a posição sem mudar de modo.
+  const [locateRequest, setLocateRequest] = useState(0);
+
+  useEffect(() => {
+    if (mode?.kind !== 'gps') return;
+    let cancelled = false;
+    findNearest()
+      .then((result) => {
+        if (cancelled) return;
+        if (result === 'denied') {
+          setGpsStatus('denied');
+          return;
+        }
+        setGpsLocation((prev) => (prev?.id === result.location.id ? prev : result.location));
+        setGpsDistanceKm(result.distanceKm);
+        setGpsStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setGpsStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, locateRequest]);
+
+  const persist = (next: Mode) => {
+    setMode(next);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+  };
+
+  const value = useMemo<LocationState>(() => {
+    const location = mode?.kind === 'fixed' ? mode.location : (gpsLocation ?? LISBOA);
+    return {
+      location,
+      mode: mode?.kind ?? 'gps',
+      gpsStatus,
+      gpsDistanceKm: mode?.kind === 'gps' ? gpsDistanceKm : null,
+      locations,
+      followGps: () => {
+        setGpsStatus('locating');
+        persist({ kind: 'gps' });
+        setLocateRequest((n) => n + 1);
+      },
+      choose: (loc) => persist({ kind: 'fixed', location: loc }),
+    };
+  }, [mode, gpsLocation, gpsStatus, gpsDistanceKm, locations]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useActiveLocation(): LocationState {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error('useActiveLocation fora do LocationProvider');
+  return ctx;
+}

@@ -19,6 +19,10 @@ export function useForecast(location: Location) {
 
   const load = useCallback(async () => {
     const id = ++requestId.current;
+    // Mudou de localidade: não mostrar os dados da anterior enquanto carrega.
+    setState((prev) =>
+      prev.data && prev.data.location.id !== location.id ? { status: 'loading', data: null, error: null } : prev,
+    );
     try {
       const data = await getForecastBundle(location);
       if (id === requestId.current) setState({ status: 'ready', data, error: null });
@@ -26,7 +30,8 @@ export function useForecast(location: Location) {
       if (id !== requestId.current) return;
       setState((prev) => ({ status: 'error', data: prev.data, error: error as Error }));
     }
-  }, [location]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.id]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
