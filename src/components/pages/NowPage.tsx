@@ -4,6 +4,7 @@ import { formatTemp } from '@/domain/format';
 import { phraseForDay, phraseForNow } from '@/domain/phrases';
 import { dayOf, nightAt, weekdayLong } from '@/domain/timeline';
 import { LEVEL_COLOR, LEVEL_NAME } from '@/domain/warnings';
+import { rainStrength } from '@/domain/meteo';
 import { weatherType } from '@/domain/weatherTypes';
 import { useSettings } from '@/state/SettingsContext';
 import { FONTS } from '@/theme/fonts';
@@ -27,6 +28,12 @@ export function NowPage({ bundle, timeline, index, now, openPage }: PageProps) {
   const info = weatherType(week ? d?.weatherType : (h?.weatherType ?? day?.weatherType));
   const temp = week ? (d?.max ?? null) : isNow ? bundle.current.temperature : (h?.temperature ?? null);
   const night = !week && nightAt(bundle, refTime);
+  const rainHour = week ? undefined : (h ?? bundle.hourly[0]);
+  const rainNow = rainStrength(
+    week
+      ? { daySum: d?.precipSum }
+      : { mmPerHour: rainHour?.precipMm != null ? rainHour.precipMm / rainHour.periodHours : null, intensityClass: rainHour?.precipIntensity },
+  );
 
   const label = week
     ? index === 0
@@ -65,7 +72,14 @@ export function NowPage({ bundle, timeline, index, now, openPage }: PageProps) {
 
   return (
     <View style={{ alignItems: 'center', paddingHorizontal: 24 }}>
-      <WeatherIllustration icon={info?.icon ?? 'cloudy'} night={night} clay={theme.clay} size={230} animated />
+      <WeatherIllustration
+        icon={info?.icon ?? 'cloudy'}
+        night={night}
+        clay={theme.clay}
+        size={230}
+        animated
+        rainIntensity={rainNow}
+      />
       <View style={{ marginTop: -8, flexDirection: 'row', alignItems: 'flex-start' }}>
         <BigTemperature value={temp} />
         {week ? (

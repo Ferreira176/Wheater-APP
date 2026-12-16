@@ -24,9 +24,11 @@ type Palette = readonly [highlight: string, base: string, shade: string];
 // Amarelo torrado (dourado/mostarda), com sombra cor de caramelo.
 const SUN: Palette = ['#FFE9A8', '#F0AE1E', '#A9670A'];
 const MOON: Palette = ['#FFFEF8', '#E6E0CB', '#A39B82'];
-const LIGHT: Palette = ['#FFFFFF', '#E9EAEF', '#AEB1BC'];
+const LIGHT: Palette = ['#FFFEFA', '#F2F4FA', '#B7C4E0'];
 const DROP: Palette = ['#E3EEFF', '#4C8DF6', '#1A47B0'];
 const DEFAULT_CLAY: Palette = ['#8A8A90', '#2E2E33', '#0A0A0C'];
+// Nuvens de chuva: sempre cinzento-escuro, seja qual for o tema.
+const RAIN_GREY: Palette = ['#A9AFBB', '#6E7584', '#3A404C'];
 
 interface Ball {
   x: number;
@@ -36,15 +38,15 @@ interface Ball {
 
 // Nuvem em cacho (as maiores primeiro, para os brilhos irem para elas).
 const CLOUD: Ball[] = [
-  { x: 104, y: 74, r: 33 },
-  { x: 138, y: 90, r: 26 },
-  { x: 70, y: 82, r: 26 },
-  { x: 98, y: 104, r: 23 },
-  { x: 128, y: 110, r: 18 },
-  { x: 46, y: 104, r: 15 },
-  { x: 162, y: 110, r: 13 },
-  { x: 70, y: 110, r: 17 },
-];
+  { x: 104, y: 72, r: 34 },
+  { x: 72, y: 86, r: 25 },
+  { x: 138, y: 88, r: 24 },
+  { x: 110, y: 110, r: 23 },
+  { x: 80, y: 110, r: 22 },
+  { x: 140, y: 110, r: 20 },
+  { x: 53, y: 108, r: 18 },
+  { x: 163, y: 106, r: 15 },
+]
 
 function cloud(dx = 0, dy = 0, scale = 1): Ball[] {
   return CLOUD.map((b) => ({ x: 100 + (b.x - 100) * scale + dx, y: 90 + (b.y - 90) * scale + dy, r: b.r * scale }));
@@ -58,6 +60,8 @@ interface Scene {
   cloud: CloudSpec | null;
   back?: CloudSpec | null;
   extra: Extra;
+  /** Trovoada: além do raio, também chove. */
+  rain?: boolean;
 }
 
 function scene(icon: WeatherIcon): Scene {
@@ -70,7 +74,7 @@ function scene(icon: WeatherIcon): Scene {
       return {
         star: { x: 126, y: 56, r: 34 },
         back: { balls: cloud(28, -10, 0.6), tone: 'light' },
-        cloud: { balls: cloud(-6, 12, 0.92), tone: 'clay' },
+        cloud: { balls: cloud(-6, 12, 0.92), tone: 'light' },
         extra: null,
       };
     case 'drizzle':
@@ -78,11 +82,11 @@ function scene(icon: WeatherIcon): Scene {
     case 'rain':
       return { star: null, cloud: { balls: cloud(0, -18, 0.9), tone: 'clay' }, extra: 'drops' };
     case 'storm':
-      return { star: null, cloud: { balls: cloud(0, -20, 0.9), tone: 'clay' }, extra: 'bolt' };
+      return { star: null, cloud: { balls: cloud(0, -20, 0.9), tone: 'clay' }, extra: 'bolt', rain: true };
     case 'snow':
       return { star: null, cloud: { balls: cloud(0, -18, 0.9), tone: 'light' }, extra: 'snow' };
     case 'fog':
-      return { star: { x: 120, y: 54, r: 32 }, cloud: null, extra: 'fog' };
+      return { star: { x: 112, y: 64, r: 36 }, cloud: null, extra: 'fog' };
     case 'frost':
       return { star: { x: 100, y: 70, r: 42 }, cloud: null, extra: 'frost' };
   }
@@ -95,9 +99,6 @@ const DROPS = [
   { x: 150, y: 140 },
   { x: 56, y: 148 },
 ];
-
-const dropPath = (x: number, y: number, s: number) =>
-  `M ${x} ${y - s * 1.7} C ${x + s * 0.25} ${y - s} ${x + s} ${y - s * 0.35} ${x + s} ${y + s * 0.25} A ${s} ${s} 0 1 1 ${x - s} ${y + s * 0.25} C ${x - s} ${y - s * 0.35} ${x - s * 0.25} ${y - s} ${x} ${y - s * 1.7} Z`;
 
 function bbox(balls: Ball[]) {
   const minX = Math.min(...balls.map((b) => b.x - b.r));
@@ -128,12 +129,16 @@ interface Props {
   animated?: boolean;
   /** Data para a fase da lua (por omissão, agora). */
   date?: Date;
+  /** Força da chuva, de 0 (chuvisco) a 1 (chuva forte): número, tamanho e velocidade das gotas. */
+  rainIntensity?: number | null;
 }
 
-export function WeatherIllustration({ icon, night = false, size = 220, animated = false, clay = DEFAULT_CLAY, date }: Props) {
+export function WeatherIllustration({ icon, night = false, size = 220, animated = false, clay = DEFAULT_CLAY, date, rainIntensity }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = (name: string) => `${uid}${name}`;
   const sc = scene(icon);
+  const rainy = sc.extra === 'drops' || sc.extra === 'drizzle' || !!sc.rain;
+  const intensity = clamp01(rainIntensity ?? (sc.extra === 'drizzle' ? 0.2 : sc.rain ? 0.75 : 0.55));
 
   const [float] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -153,69 +158,48 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
   const phase = moonPhase(date ?? new Date());
 
   const renderCloud = (c: CloudSpec, key: string) => {
-    const pal = c.tone === 'light' ? LIGHT : clay;
+    const pal = c.tone === 'light' ? LIGHT : RAIN_GREY;
+    const light = c.tone === 'light';
     const b = bbox(c.balls);
     const gid = id(`c${key}`);
+    const big = c.balls[0];
     return (
       <G key={key}>
         <Defs>
-          {/* Um gradiente para o cacho inteiro: as esferas parecem uma peça só */}
-          <RadialGradient
-            id={gid}
-            gradientUnits="userSpaceOnUse"
-            cx={b.minX + b.w * 0.32}
-            cy={b.minY + b.h * 0.18}
-            r={Math.max(b.w, b.h) * 0.95}
-            fx={b.minX + b.w * 0.28}
-            fy={b.minY + b.h * 0.1}
-          >
+          {/* Cor do cacho inteiro: clara em cima, azulada em baixo (luz suave, sem brilhos) */}
+          <LinearGradient id={gid} gradientUnits="userSpaceOnUse" x1="0" y1={b.minY} x2="0" y2={b.maxY}>
             <Stop offset="0" stopColor={pal[0]} />
-            <Stop offset="0.5" stopColor={pal[1]} />
+            <Stop offset="0.55" stopColor={pal[1]} />
             <Stop offset="1" stopColor={pal[2]} />
-          </RadialGradient>
-          <LinearGradient id={`${gid}ao`} gradientUnits="userSpaceOnUse" x1="0" y1={b.minY + b.h * 0.45} x2="0" y2={b.maxY}>
-            <Stop offset="0" stopColor="#000" stopOpacity={0} />
-            <Stop offset="1" stopColor="#000" stopOpacity={c.tone === 'light' ? 0.22 : 0.4} />
           </LinearGradient>
-          {/* Volume de cada esfera (relativo à própria esfera) */}
-          <RadialGradient id={`${gid}vol`} cx="40%" cy="34%" r="66%" fx="34%" fy="26%">
-            <Stop offset="0" stopColor={pal[0]} stopOpacity={c.tone === 'light' ? 0.8 : 0.5} />
-            <Stop offset="0.5" stopColor={pal[1]} stopOpacity={0} />
-            <Stop offset="0.86" stopColor={pal[2]} stopOpacity={0} />
-            <Stop offset="1" stopColor={pal[2]} stopOpacity={c.tone === 'light' ? 0.38 : 0.55} />
+          {/* Volume de cada gomo: centro mais claro e bordo levemente azulado/lilás */}
+          <RadialGradient id={`${gid}vol`} cx="42%" cy="36%" r="64%" fx="38%" fy="30%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={light ? 0.6 : 0.28} />
+            <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0} />
+            <Stop offset="0.82" stopColor={light ? '#A9B4DA' : '#262B35'} stopOpacity={0} />
+            <Stop offset="1" stopColor={light ? '#A9B4DA' : '#262B35'} stopOpacity={light ? 0.32 : 0.4} />
           </RadialGradient>
-          <RadialGradient id={`${gid}hl`} cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={c.tone === 'light' ? 0.9 : 0.45} />
-            <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+          {/* Reflexo quente e difuso no topo (como luz do sol num material fosco) */}
+          <RadialGradient id={`${gid}warm`} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={light ? '#FFF6DE' : '#D9DCE3'} stopOpacity={light ? 0.45 : 0.2} />
+            <Stop offset="1" stopColor={light ? '#FFF6DE' : '#D9DCE3'} stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        {/* Esfera a esfera, de trás (em cima) para a frente (em baixo): cada uma
-            opaca, com sombra em baixo e um volume próprio (luz no topo, bordo escuro),
-            para os "gomos" da nuvem se verem como na plasticina. */}
+        {/* Gomo a gomo, de trás (em cima) para a frente (em baixo). */}
         {[...c.balls]
           .map((ball, i) => ({ ball, i }))
           .sort((p, q) => p.ball.y + p.ball.r * 0.3 - (q.ball.y + q.ball.r * 0.3))
           .map(({ ball, i }) => (
             <G key={`b${i}`}>
               <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid})`} />
-              <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid}ao)`} />
               <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid}vol)`} />
             </G>
           ))}
-        {/* Brilhos especulares nas três esferas maiores */}
-        {c.balls.slice(0, 3).map((ball, i) => (
-          <Ellipse
-            key={`h${i}`}
-            cx={ball.x - ball.r * 0.35}
-            cy={ball.y - ball.r * 0.42}
-            rx={ball.r * 0.38}
-            ry={ball.r * 0.24}
-            fill={`url(#${gid}hl)`}
-          />
-        ))}
+        <Ellipse cx={big.x - big.r * 0.2} cy={big.y - big.r * 0.35} rx={big.r * 0.75} ry={big.r * 0.5} fill={`url(#${gid}warm)`} />
       </G>
     );
   };
+
 
   const renderStar = (s: { x: number; y: number; r: number }) => {
     const pal = night ? MOON : SUN;
@@ -302,10 +286,19 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
               <Stop offset="0.5" stopColor={DROP[1]} />
               <Stop offset="1" stopColor={DROP[2]} />
             </RadialGradient>
+            <LinearGradient id={id('streak')} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={DROP[0]} stopOpacity={0} />
+              <Stop offset="0.55" stopColor={DROP[1]} stopOpacity={0.85} />
+              <Stop offset="1" stopColor={DROP[1]} />
+            </LinearGradient>
             <RadialGradient id={id('snow')} cx="35%" cy="30%" r="75%">
               <Stop offset="0" stopColor={LIGHT[0]} />
               <Stop offset="0.55" stopColor={LIGHT[1]} />
               <Stop offset="1" stopColor={LIGHT[2]} />
+            </RadialGradient>
+            <RadialGradient id={id('haze')} cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={night ? 0.25 : 0.55} />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
             </RadialGradient>
             <LinearGradient id={id('fog')} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor="#FAFAFC" />
@@ -331,16 +324,17 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
             </>
           ) : null}
 
-          {(sc.extra === 'drops' || sc.extra === 'drizzle') && !animated
-            ? (sc.extra === 'drops' ? DROPS : DROPS.slice(0, 3)).map((d, i) => {
-                const s = sc.extra === 'drops' ? 6.5 : 4.5;
-                return (
-                  <G key={i}>
-                    <Path d={dropPath(d.x, d.y, s)} fill={`url(#${id('drop')})`} />
-                    <Ellipse cx={d.x - s * 0.35} cy={d.y - s * 0.1} rx={s * 0.22} ry={s * 0.45} fill="#FFFFFF" opacity={0.7} />
-                  </G>
-                );
-              })
+          {rainy && !animated
+            ? rainDrops(intensity, !!sc.rain).map((d, i) => (
+                <Path
+                  key={i}
+                  d={streakPath(d.x - d.phase * 18 * SLANT, d.y + d.phase * 18, streakLength(d.s))}
+                  stroke={`url(#${id('streak')})`}
+                  strokeWidth={streakWidth(d.s)}
+                  strokeLinecap="round"
+                  opacity={0.9}
+                />
+              ))
             : null}
 
           {sc.extra === 'bolt' ? (
@@ -361,19 +355,34 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
               ))
             : null}
 
-          {sc.extra === 'fog'
-            ? [
-                { x: 28, y: 80, w: 124 },
-                { x: 58, y: 98, w: 118 },
-                { x: 20, y: 116, w: 108 },
-                { x: 66, y: 134, w: 96 },
-              ].map((f, i) => (
-                <G key={i}>
-                  <Rect x={f.x} y={f.y} width={f.w} height={13} rx={6.5} fill={`url(#${id('fog')})`} />
-                  <Rect x={f.x + 8} y={f.y + 2.5} width={f.w * 0.35} height={3} rx={1.5} fill="#FFFFFF" opacity={0.8} />
+          {sc.extra === 'fog' ? (
+            <G>
+              {/* Névoa difusa por cima do sol, para parecer meio escondido */}
+              <Ellipse cx={104} cy={86} rx={84} ry={30} fill={`url(#${id('haze')})`} />
+              {FOG_BANDS.map((band, i) => (
+                <G key={i} opacity={band.opacity}>
+                  <Defs>
+                    <LinearGradient
+                      id={id(`fogb${i}`)}
+                      gradientUnits="userSpaceOnUse"
+                      x1="0"
+                      y1={band.y - 14}
+                      x2="0"
+                      y2={band.y + 10}
+                    >
+                      <Stop offset="0" stopColor={LIGHT[0]} />
+                      <Stop offset="0.6" stopColor={LIGHT[1]} />
+                      <Stop offset="1" stopColor={LIGHT[2]} />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect x={band.x} y={band.y - 6} width={band.w} height={16} rx={8} fill={`url(#${id(`fogb${i}`)})`} />
+                  {band.bumps.map(([dx, r], j) => (
+                    <Ellipse key={j} cx={band.x + dx} cy={band.y} rx={r * 1.3} ry={r} fill={`url(#${id(`fogb${i}`)})`} />
+                  ))}
                 </G>
-              ))
-            : null}
+              ))}
+            </G>
+          ) : null}
 
           {sc.extra === 'frost'
             ? [
@@ -400,69 +409,187 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
             : null}
         </Svg>
       </Animated.View>
-      {(sc.extra === 'drops' || sc.extra === 'drizzle') && animated ? (
-        <FallingDrops size={size} light={sc.extra === 'drizzle'} />
-      ) : null}
+      {rainy && animated ? <FallingDrops size={size} intensity={intensity} storm={!!sc.rain} /> : null}
     </View>
   );
 }
 
+/** Faixas de névoa: posição, largura, opacidade e "gomos" [dx, raio] em cima. */
+const FOG_BANDS: { x: number; y: number; w: number; opacity: number; bumps: [number, number][] }[] = [
+  { x: 40, y: 86, w: 112, opacity: 0.85, bumps: [[18, 9], [44, 12], [72, 10], [96, 8]] },
+  { x: 58, y: 114, w: 116, opacity: 0.92, bumps: [[16, 8], [40, 11], [68, 13], [96, 9]] },
+  { x: 28, y: 136, w: 118, opacity: 1, bumps: [[18, 10], [46, 12], [76, 10], [100, 8]] },
+];
+
+/** Inclinação dos traços de chuva (deslocamento em x por cada unidade em y). */
+const SLANT = 0.22;
+const streakLength = (s: number) => s * 3.6;
+const streakWidth = (s: number) => 1.8 + s * 0.3;
+/** Traço que acaba em (x, y), com o comprimento `len`, inclinado. */
+const streakPath = (x: number, y: number, len: number) => `M ${x + len * SLANT} ${y - len} L ${x} ${y}`;
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** Número pseudo-aleatório estável (mesmas gotas em cada render). */
+function rand(i: number, salt: number) {
+  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+interface RainDrop {
+  x: number;
+  y: number;
+  /** Tamanho (raio). */
+  s: number;
+  /** Desfasamento no ciclo, 0 a 1. */
+  phase: number;
+}
+
 /**
- * Gotas a cair por baixo da nuvem, em ciclo e desfasadas. Cada gota é uma View
- * animada (transform e opacidade no thread nativo), por cima do SVG.
+ * Gotas debaixo da nuvem. Chuvisco: poucas, pequenas e lentas.
+ * Chuva forte: muitas, maiores e rápidas.
  */
-function FallingDrops({ size, light }: { size: number; light: boolean }) {
+function rainDrops(intensity: number, storm = false): RainDrop[] {
+  const n = Math.round(4 + intensity * 16);
+  const s = 3.2 + intensity * 2.6;
+  const drops = Array.from({ length: n }, (_, i) => ({
+    x: 52 + ((i + rand(i, 1) * 0.8) / n) * 100,
+    y: 116 + rand(i, 2) * 10,
+    s: s * (0.8 + rand(i, 3) * 0.35),
+    phase: (i * 0.618 + rand(i, 4) * 0.3) % 1,
+  }));
+  // Trovoada: deixar o raio à vista.
+  return storm ? drops.filter((d) => d.x < 82 || d.x > 132) : drops;
+}
+
+/**
+ * Valor de uma animação em ciclo, desfasado: devolve inputRange/outputRange para
+ * `master` (0→1, linear) que dão f((master + phase) mod 1), com f definida por pontos.
+ */
+function shifted(points: [number, number][], phase: number) {
+  const at = (p: number) => {
+    for (let k = 1; k < points.length; k++) {
+      const [p0, v0] = points[k - 1];
+      const [p1, v1] = points[k];
+      if (p <= p1) return v0 + ((v1 - v0) * (p - p0)) / (p1 - p0 || 1);
+    }
+    return points[points.length - 1][1];
+  };
+  const cut = 1 - phase;
+  const inputs = new Set<number>([0, 1]);
+  for (const [p] of points) inputs.add((p - phase + 1) % 1);
+  const input: number[] = [];
+  const output: number[] = [];
+  for (const m of [...inputs].sort((x, y) => x - y)) {
+    if (Math.abs(m - cut) < 1e-6 && m > 0 && m < 1) {
+      // Fim do ciclo desta gota: salta do último valor para o primeiro.
+      input.push(m - 1e-4, m);
+      output.push(at(1), at(0));
+      continue;
+    }
+    input.push(m);
+    output.push(at((m + phase) % 1));
+  }
+  return { inputRange: input, outputRange: output };
+}
+
+/**
+ * Gotas a cair por baixo da nuvem. Um só relógio (linear, em ciclo) move todas as
+ * gotas, cada uma desfasada; corre no thread nativo, por isso fica fluido.
+ */
+function FallingDrops({ size, intensity, storm }: { size: number; intensity: number; storm: boolean }) {
   const k = size / 200;
-  const drops = light ? DROPS.slice(0, 3) : DROPS;
-  const s = (light ? 4.5 : 6.5) * k;
-  const [anims] = useState(() => drops.map(() => new Animated.Value(0)));
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const drops = rainDrops(intensity, storm);
+  const fall = (22 + intensity * 14) * k;
+  // Chuvisco: 1,6 s por queda; chuva forte: 0,55 s.
+  const duration = Math.round(1600 - intensity * 1050);
+  const [master] = useState(() => new Animated.Value(0));
   useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
     let cancelled = false;
-    const loops: Animated.CompositeAnimation[] = [];
     AccessibilityInfo.isReduceMotionEnabled()
       .catch(() => false)
       .then((reduce) => {
         if (cancelled) return;
-        anims.forEach((a, i) => {
-          if (reduce) {
-            a.setValue(0.5);
-            return;
-          }
-          const loop = Animated.loop(
-            Animated.sequence([
-              Animated.delay(i * 170),
-              Animated.timing(a, { toValue: 1, duration: light ? 1300 : 850, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-              Animated.timing(a, { toValue: 0, duration: 0, useNativeDriver: true }),
-              Animated.delay((drops.length - i) * 170),
-            ]),
-          );
-          loops.push(loop);
-          loop.start();
-        });
+        if (reduce) {
+          master.setValue(0.5);
+          return;
+        }
+        master.setValue(0);
+        loop = Animated.loop(Animated.timing(master, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: true }));
+        loop.start();
       });
     return () => {
       cancelled = true;
-      loops.forEach((l) => l.stop());
+      loop?.stop();
     };
-  }, [anims, drops.length, light]);
+  }, [master, duration]);
 
-  const w = s * 2.4;
-  const h = s * 3.2;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: (size * 160) / 200 }}>
       {drops.map((d, i) => {
-        const a = anims[i];
-        const translateY = a.interpolate({ inputRange: [0, 1], outputRange: [-14 * k, 30 * k] });
-        const opacity = a.interpolate({ inputRange: [0, 0.15, 0.75, 1], outputRange: [0, 1, 1, 0] });
+        const len = streakLength(d.s) * k;
+        const sw = streakWidth(d.s) * k;
+        // Caixa do traço (com margem para as pontas redondas).
+        const w = len * SLANT + sw * 2;
+        const h = len + sw * 2;
+        const translateY = master.interpolate(
+          shifted(
+            [
+              [0, -10 * k],
+              [1, fall],
+            ],
+            d.phase,
+          ),
+        );
+        const translateX = master.interpolate(
+          shifted(
+            [
+              [0, 10 * k * SLANT],
+              [1, -fall * SLANT],
+            ],
+            d.phase,
+          ),
+        );
+        const opacity = master.interpolate(
+          shifted(
+            [
+              [0, 0],
+              [0.15, 1],
+              [0.75, 1],
+              [1, 0],
+            ],
+            d.phase,
+          ),
+        );
         return (
           <Animated.View
             key={i}
-            style={{ position: 'absolute', left: d.x * k - w / 2, top: d.y * k - h * 0.6, width: w, height: h, opacity, transform: [{ translateY }] }}
+            style={{
+              position: 'absolute',
+              left: d.x * k - sw,
+              top: d.y * k - len - sw,
+              width: w,
+              height: h,
+              opacity,
+              transform: [{ translateX }, { translateY }],
+            }}
           >
-            <Svg width={w} height={h} viewBox={`${-1.2} ${-1.9} 2.4 3.2`}>
-              <Path d={dropPath(0, 0, 1)} fill={DROP[1]} />
-              <Path d={dropPath(0.12, 0.12, 0.7)} fill={DROP[2]} opacity={0.35} />
-              <Ellipse cx={-0.35} cy={-0.1} rx={0.22} ry={0.45} fill="#FFFFFF" opacity={0.75} />
+            <Svg width={w} height={h}>
+              <Defs>
+                <LinearGradient id={`${gid}s${i}`} x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={DROP[0]} stopOpacity={0.1} />
+                  <Stop offset="0.6" stopColor={DROP[1]} stopOpacity={0.9} />
+                  <Stop offset="1" stopColor={DROP[1]} />
+                </LinearGradient>
+              </Defs>
+              <Path
+                d={`M ${sw + len * SLANT} ${sw} L ${sw} ${sw + len}`}
+                stroke={`url(#${gid}s${i})`}
+                strokeWidth={sw}
+                strokeLinecap="round"
+              />
             </Svg>
           </Animated.View>
         );

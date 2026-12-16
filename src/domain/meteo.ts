@@ -59,3 +59,26 @@ export const windClassName = (c: number | null) => (c !== null ? (WIND_CLASSES[c
 
 const RAIN_INTENSITY = ['Sem chuva', 'Fraca', 'Moderada', 'Forte'];
 export const rainIntensityName = (c: number | null) => (c !== null ? (RAIN_INTENSITY[c] ?? null) : null);
+
+/**
+ * Força da chuva de 0 (chuvisco) a 1 (chuva forte), para a animação das gotas.
+ * Usa os mm previstos (Open-Meteo) e, se não houver, a classe de intensidade do IPMA.
+ */
+export function rainStrength(opts: { mmPerHour?: number | null; intensityClass?: number | null; daySum?: number | null }): number | null {
+  const { mmPerHour, intensityClass, daySum } = opts;
+  if (mmPerHour != null && mmPerHour > 0) {
+    if (mmPerHour < 0.3) return 0.1;
+    if (mmPerHour < 1) return 0.3;
+    if (mmPerHour < 2.5) return 0.5;
+    if (mmPerHour < 6) return 0.75;
+    return 1;
+  }
+  if (intensityClass != null && intensityClass > 0) return [0.2, 0.25, 0.55, 0.9, 1][intensityClass] ?? 0.55;
+  if (daySum != null && daySum > 0) {
+    if (daySum < 2) return 0.2;
+    if (daySum < 8) return 0.45;
+    if (daySum < 20) return 0.7;
+    return 0.95;
+  }
+  return null;
+}

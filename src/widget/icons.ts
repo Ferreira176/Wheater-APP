@@ -9,7 +9,9 @@ import type { WeatherIcon } from '@/domain/weatherTypes';
 type Palette = readonly [string, string, string];
 
 const SUN: Palette = ['#FFE9A8', '#F0AE1E', '#A9670A'];
-const LIGHT: Palette = ['#FFFFFF', '#E6E6EA', '#A9A9B2'];
+const LIGHT: Palette = ['#FFFEFA', '#F0F2F9', '#B3C0DC'];
+// Nuvens de chuva: cinzento-escuro fixo (não muda com o tema).
+const RAIN_GREY: Palette = ['#A9AFBB', '#6E7584', '#3A404C'];
 const MOON: Palette = ['#FFFBEA', '#E9E2C6', '#B9B095'];
 const DROP = '#4C8DF6';
 
@@ -67,7 +69,8 @@ function moon(x: number, y: number, r: number, date: Date): string {
 const drops = (y: number, n: number) =>
   Array.from({ length: n }, (_, i) => {
     const x = 34 + i * (32 / Math.max(n - 1, 1));
-    return `<path d="M${x} ${y} q-4 7 0 10 q4 -3 0 -10z" fill="${DROP}"/>`;
+    // Traços inclinados, como na app.
+    return `<path d="M${x + 3} ${y} L${x} ${y + 12}" stroke="${DROP}" stroke-width="3" stroke-linecap="round"/>`;
   }).join('');
 
 const flakes = (y: number) =>
@@ -76,8 +79,8 @@ const flakes = (y: number) =>
     .join('');
 
 /**
- * SVG de um tipo de tempo. `clay` são as cores das nuvens escuras do tema
- * (as mesmas da app), para o widget combinar com o tema escolhido.
+ * SVG de um tipo de tempo. As nuvens são sempre brancas, ou cinzento-escuras
+ * quando chove; `clay` (cores do tema) já não muda as nuvens.
  */
 export function weatherSvg(icon: WeatherIcon, night: boolean, clay: Palette, date = new Date()): string {
   const defs =
@@ -85,9 +88,9 @@ export function weatherSvg(icon: WeatherIcon, night: boolean, clay: Palette, dat
     radial('sun', SUN) +
     radial('moon', MOON) +
     radial('light', LIGHT) +
-    radial('dark', clay) +
+    radial('dark', RAIN_GREY) +
     volume('light', LIGHT) +
-    volume('dark', clay) +
+    volume('dark', RAIN_GREY) +
     '<radialGradient id="glow"><stop offset="0.6" stop-color="#F0AE1E" stop-opacity="0.25"/><stop offset="1" stop-color="#F0AE1E" stop-opacity="0"/></radialGradient>' +
     '<radialGradient id="mglow"><stop offset="0.6" stop-color="#FFF6D0" stop-opacity="0.25"/><stop offset="1" stop-color="#FFF6D0" stop-opacity="0"/></radialGradient>' +
     '</defs>';
@@ -101,10 +104,10 @@ export function weatherSvg(icon: WeatherIcon, night: boolean, clay: Palette, dat
       body = star(60, 38, 24) + cloud('light', 44, 64, 1);
       break;
     case 'cloudy':
-      body = cloud('dark', 58, 40, 0.85) + cloud('light', 44, 60, 1);
+      body = cloud('light', 58, 40, 0.85) + cloud('light', 44, 60, 1);
       break;
     case 'drizzle':
-      body = cloud('light', 50, 42, 1) + drops(66, 2);
+      body = cloud('dark', 50, 42, 1) + drops(66, 2);
       break;
     case 'rain':
       body = cloud('dark', 50, 40, 1) + drops(64, 3);
