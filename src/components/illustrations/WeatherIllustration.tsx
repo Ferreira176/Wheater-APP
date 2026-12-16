@@ -24,11 +24,11 @@ type Palette = readonly [highlight: string, base: string, shade: string];
 // Amarelo torrado (dourado/mostarda), com sombra cor de caramelo.
 const SUN: Palette = ['#FFE9A8', '#F0AE1E', '#A9670A'];
 const MOON: Palette = ['#FFFEF8', '#E6E0CB', '#A39B82'];
-const LIGHT: Palette = ['#FFFFFF', '#E9EAEF', '#AEB1BC'];
+const LIGHT: Palette = ['#FFFEFA', '#F2F4FA', '#B7C4E0'];
 const DROP: Palette = ['#E3EEFF', '#4C8DF6', '#1A47B0'];
 const DEFAULT_CLAY: Palette = ['#8A8A90', '#2E2E33', '#0A0A0C'];
 // Nuvens de chuva: sempre cinzento-escuro, seja qual for o tema.
-const RAIN_GREY: Palette = ['#9EA3AD', '#4B505A', '#1E2128'];
+const RAIN_GREY: Palette = ['#A9AFBB', '#6E7584', '#3A404C'];
 
 interface Ball {
   x: number;
@@ -38,15 +38,15 @@ interface Ball {
 
 // Nuvem em cacho (as maiores primeiro, para os brilhos irem para elas).
 const CLOUD: Ball[] = [
-  { x: 104, y: 74, r: 33 },
-  { x: 138, y: 90, r: 26 },
-  { x: 70, y: 82, r: 26 },
-  { x: 98, y: 104, r: 23 },
-  { x: 128, y: 110, r: 18 },
-  { x: 46, y: 104, r: 15 },
-  { x: 162, y: 110, r: 13 },
-  { x: 70, y: 110, r: 17 },
-];
+  { x: 104, y: 72, r: 34 },
+  { x: 72, y: 86, r: 25 },
+  { x: 138, y: 88, r: 24 },
+  { x: 110, y: 110, r: 23 },
+  { x: 80, y: 110, r: 22 },
+  { x: 140, y: 110, r: 20 },
+  { x: 53, y: 108, r: 18 },
+  { x: 163, y: 106, r: 15 },
+]
 
 function cloud(dx = 0, dy = 0, scale = 1): Ball[] {
   return CLOUD.map((b) => ({ x: 100 + (b.x - 100) * scale + dx, y: 90 + (b.y - 90) * scale + dy, r: b.r * scale }));
@@ -159,68 +159,47 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
 
   const renderCloud = (c: CloudSpec, key: string) => {
     const pal = c.tone === 'light' ? LIGHT : RAIN_GREY;
+    const light = c.tone === 'light';
     const b = bbox(c.balls);
     const gid = id(`c${key}`);
+    const big = c.balls[0];
     return (
       <G key={key}>
         <Defs>
-          {/* Um gradiente para o cacho inteiro: as esferas parecem uma peça só */}
-          <RadialGradient
-            id={gid}
-            gradientUnits="userSpaceOnUse"
-            cx={b.minX + b.w * 0.32}
-            cy={b.minY + b.h * 0.18}
-            r={Math.max(b.w, b.h) * 0.95}
-            fx={b.minX + b.w * 0.28}
-            fy={b.minY + b.h * 0.1}
-          >
+          {/* Cor do cacho inteiro: clara em cima, azulada em baixo (luz suave, sem brilhos) */}
+          <LinearGradient id={gid} gradientUnits="userSpaceOnUse" x1="0" y1={b.minY} x2="0" y2={b.maxY}>
             <Stop offset="0" stopColor={pal[0]} />
-            <Stop offset="0.5" stopColor={pal[1]} />
+            <Stop offset="0.55" stopColor={pal[1]} />
             <Stop offset="1" stopColor={pal[2]} />
-          </RadialGradient>
-          <LinearGradient id={`${gid}ao`} gradientUnits="userSpaceOnUse" x1="0" y1={b.minY + b.h * 0.45} x2="0" y2={b.maxY}>
-            <Stop offset="0" stopColor="#000" stopOpacity={0} />
-            <Stop offset="1" stopColor="#000" stopOpacity={c.tone === 'light' ? 0.22 : 0.4} />
           </LinearGradient>
-          {/* Volume de cada esfera (relativo à própria esfera) */}
-          <RadialGradient id={`${gid}vol`} cx="40%" cy="34%" r="66%" fx="34%" fy="26%">
-            <Stop offset="0" stopColor={pal[0]} stopOpacity={c.tone === 'light' ? 0.8 : 0.5} />
-            <Stop offset="0.5" stopColor={pal[1]} stopOpacity={0} />
-            <Stop offset="0.86" stopColor={pal[2]} stopOpacity={0} />
-            <Stop offset="1" stopColor={pal[2]} stopOpacity={c.tone === 'light' ? 0.38 : 0.55} />
+          {/* Volume de cada gomo: centro mais claro e bordo levemente azulado/lilás */}
+          <RadialGradient id={`${gid}vol`} cx="42%" cy="36%" r="64%" fx="38%" fy="30%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={light ? 0.6 : 0.28} />
+            <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={0} />
+            <Stop offset="0.82" stopColor={light ? '#A9B4DA' : '#262B35'} stopOpacity={0} />
+            <Stop offset="1" stopColor={light ? '#A9B4DA' : '#262B35'} stopOpacity={light ? 0.32 : 0.4} />
           </RadialGradient>
-          <RadialGradient id={`${gid}hl`} cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={c.tone === 'light' ? 0.9 : 0.45} />
-            <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+          {/* Reflexo quente e difuso no topo (como luz do sol num material fosco) */}
+          <RadialGradient id={`${gid}warm`} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={light ? '#FFF6DE' : '#D9DCE3'} stopOpacity={light ? 0.45 : 0.2} />
+            <Stop offset="1" stopColor={light ? '#FFF6DE' : '#D9DCE3'} stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        {/* Esfera a esfera, de trás (em cima) para a frente (em baixo): cada uma
-            opaca, com sombra em baixo e um volume próprio (luz no topo, bordo escuro),
-            para os "gomos" da nuvem se verem como na plasticina. */}
+        {/* Gomo a gomo, de trás (em cima) para a frente (em baixo). */}
         {[...c.balls]
           .map((ball, i) => ({ ball, i }))
           .sort((p, q) => p.ball.y + p.ball.r * 0.3 - (q.ball.y + q.ball.r * 0.3))
           .map(({ ball, i }) => (
             <G key={`b${i}`}>
               <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid})`} />
-              <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid}ao)`} />
               <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid}vol)`} />
             </G>
           ))}
-        {/* Brilhos especulares nas três esferas maiores */}
-        {c.balls.slice(0, 3).map((ball, i) => (
-          <Ellipse
-            key={`h${i}`}
-            cx={ball.x - ball.r * 0.35}
-            cy={ball.y - ball.r * 0.42}
-            rx={ball.r * 0.38}
-            ry={ball.r * 0.24}
-            fill={`url(#${gid}hl)`}
-          />
-        ))}
+        <Ellipse cx={big.x - big.r * 0.2} cy={big.y - big.r * 0.35} rx={big.r * 0.75} ry={big.r * 0.5} fill={`url(#${gid}warm)`} />
       </G>
     );
   };
+
 
   const renderStar = (s: { x: number; y: number; r: number }) => {
     const pal = night ? MOON : SUN;

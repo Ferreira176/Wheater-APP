@@ -9,9 +9,9 @@ import type { WeatherIcon } from '@/domain/weatherTypes';
 type Palette = readonly [string, string, string];
 
 const SUN: Palette = ['#FFE9A8', '#F0AE1E', '#A9670A'];
-const LIGHT: Palette = ['#FFFFFF', '#E6E6EA', '#A9A9B2'];
+const LIGHT: Palette = ['#FFFEFA', '#F0F2F9', '#B3C0DC'];
 // Nuvens de chuva: cinzento-escuro fixo (não muda com o tema).
-const RAIN_GREY: Palette = ['#9EA3AD', '#4B505A', '#1E2128'];
+const RAIN_GREY: Palette = ['#A9AFBB', '#6E7584', '#3A404C'];
 const MOON: Palette = ['#FFFBEA', '#E9E2C6', '#B9B095'];
 const DROP = '#4C8DF6';
 
