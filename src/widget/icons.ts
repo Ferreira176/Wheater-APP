@@ -69,7 +69,8 @@ function moon(x: number, y: number, r: number, date: Date): string {
 const drops = (y: number, n: number) =>
   Array.from({ length: n }, (_, i) => {
     const x = 34 + i * (32 / Math.max(n - 1, 1));
-    return `<path d="M${x} ${y} q-4 7 0 10 q4 -3 0 -10z" fill="${DROP}"/>`;
+    // Traços inclinados, como na app.
+    return `<path d="M${x + 3} ${y} L${x} ${y + 12}" stroke="${DROP}" stroke-width="3" stroke-linecap="round"/>`;
   }).join('');
 
 const flakes = (y: number) =>

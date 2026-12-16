@@ -100,9 +100,6 @@ const DROPS = [
   { x: 56, y: 148 },
 ];
 
-const dropPath = (x: number, y: number, s: number) =>
-  `M ${x} ${y - s * 1.7} C ${x + s * 0.25} ${y - s} ${x + s} ${y - s * 0.35} ${x + s} ${y + s * 0.25} A ${s} ${s} 0 1 1 ${x - s} ${y + s * 0.25} C ${x - s} ${y - s * 0.35} ${x - s * 0.25} ${y - s} ${x} ${y - s * 1.7} Z`;
-
 function bbox(balls: Ball[]) {
   const minX = Math.min(...balls.map((b) => b.x - b.r));
   const maxX = Math.max(...balls.map((b) => b.x + b.r));
@@ -310,6 +307,11 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
               <Stop offset="0.5" stopColor={DROP[1]} />
               <Stop offset="1" stopColor={DROP[2]} />
             </RadialGradient>
+            <LinearGradient id={id('streak')} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={DROP[0]} stopOpacity={0} />
+              <Stop offset="0.55" stopColor={DROP[1]} stopOpacity={0.85} />
+              <Stop offset="1" stopColor={DROP[1]} />
+            </LinearGradient>
             <RadialGradient id={id('snow')} cx="35%" cy="30%" r="75%">
               <Stop offset="0" stopColor={LIGHT[0]} />
               <Stop offset="0.55" stopColor={LIGHT[1]} />
@@ -341,10 +343,14 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
 
           {rainy && !animated
             ? rainDrops(intensity, !!sc.rain).map((d, i) => (
-                <G key={i}>
-                  <Path d={dropPath(d.x, d.y + d.phase * 18, d.s)} fill={`url(#${id('drop')})`} />
-                  <Ellipse cx={d.x - d.s * 0.35} cy={d.y + d.phase * 18 - d.s * 0.1} rx={d.s * 0.22} ry={d.s * 0.45} fill="#FFFFFF" opacity={0.7} />
-                </G>
+                <Path
+                  key={i}
+                  d={streakPath(d.x - d.phase * 18 * SLANT, d.y + d.phase * 18, streakLength(d.s))}
+                  stroke={`url(#${id('streak')})`}
+                  strokeWidth={streakWidth(d.s)}
+                  strokeLinecap="round"
+                  opacity={0.9}
+                />
               ))
             : null}
 
@@ -409,6 +415,13 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
     </View>
   );
 }
+
+/** Inclinação dos traços de chuva (deslocamento em x por cada unidade em y). */
+const SLANT = 0.22;
+const streakLength = (s: number) => s * 3.6;
+const streakWidth = (s: number) => 1.8 + s * 0.3;
+/** Traço que acaba em (x, y), com o comprimento `len`, inclinado. */
+const streakPath = (x: number, y: number, len: number) => `M ${x + len * SLANT} ${y - len} L ${x} ${y}`;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -481,6 +494,7 @@ function shifted(points: [number, number][], phase: number) {
  */
 function FallingDrops({ size, intensity, storm }: { size: number; intensity: number; storm: boolean }) {
   const k = size / 200;
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const drops = rainDrops(intensity, storm);
   const fall = (22 + intensity * 14) * k;
   // Chuvisco: 1,6 s por queda; chuva forte: 0,55 s.
@@ -510,11 +524,11 @@ function FallingDrops({ size, intensity, storm }: { size: number; intensity: num
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: (size * 160) / 200 }}>
       {drops.map((d, i) => {
-        const s = d.s * k;
-        const w = s * 2.4;
-        // Chuva forte: gotas mais esticadas (parecem riscos a cair depressa).
-        const stretch = 1 + intensity * 0.6;
-        const h = s * 3.2 * stretch;
+        const len = streakLength(d.s) * k;
+        const sw = streakWidth(d.s) * k;
+        // Caixa do traço (com margem para as pontas redondas).
+        const w = len * SLANT + sw * 2;
+        const h = len + sw * 2;
         const translateY = master.interpolate(
           shifted(
             [
@@ -524,12 +538,21 @@ function FallingDrops({ size, intensity, storm }: { size: number; intensity: num
             d.phase,
           ),
         );
+        const translateX = master.interpolate(
+          shifted(
+            [
+              [0, 10 * k * SLANT],
+              [1, -fall * SLANT],
+            ],
+            d.phase,
+          ),
+        );
         const opacity = master.interpolate(
           shifted(
             [
               [0, 0],
-              [0.12, 1],
-              [0.78, 1],
+              [0.15, 1],
+              [0.75, 1],
               [1, 0],
             ],
             d.phase,
@@ -538,14 +561,30 @@ function FallingDrops({ size, intensity, storm }: { size: number; intensity: num
         return (
           <Animated.View
             key={i}
-            style={{ position: 'absolute', left: d.x * k - w / 2, top: d.y * k - h * 0.6, width: w, height: h, opacity, transform: [{ translateY }] }}
+            style={{
+              position: 'absolute',
+              left: d.x * k - sw,
+              top: d.y * k - len - sw,
+              width: w,
+              height: h,
+              opacity,
+              transform: [{ translateX }, { translateY }],
+            }}
           >
-            <Svg width={w} height={h} viewBox={`${-1.2} ${-1.9 * stretch} 2.4 ${3.2 * stretch}`}>
-              <G transform={`scale(1 ${stretch})`}>
-                <Path d={dropPath(0, 0, 1)} fill={DROP[1]} />
-                <Path d={dropPath(0.12, 0.12, 0.7)} fill={DROP[2]} opacity={0.35} />
-                <Ellipse cx={-0.35} cy={-0.1} rx={0.22} ry={0.45} fill="#FFFFFF" opacity={0.75} />
-              </G>
+            <Svg width={w} height={h}>
+              <Defs>
+                <LinearGradient id={`${gid}s${i}`} x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={DROP[0]} stopOpacity={0.1} />
+                  <Stop offset="0.6" stopColor={DROP[1]} stopOpacity={0.9} />
+                  <Stop offset="1" stopColor={DROP[1]} />
+                </LinearGradient>
+              </Defs>
+              <Path
+                d={`M ${sw + len * SLANT} ${sw} L ${sw} ${sw + len}`}
+                stroke={`url(#${gid}s${i})`}
+                strokeWidth={sw}
+                strokeLinecap="round"
+              />
             </Svg>
           </Animated.View>
         );
