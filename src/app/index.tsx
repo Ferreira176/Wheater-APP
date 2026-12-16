@@ -112,7 +112,7 @@ export default function Home() {
           <View style={{ paddingHorizontal: 24, paddingTop: 4 }}>
             {timeline.length > 1 ? <Scrubber length={timeline.length} value={index} onChange={setIndex} /> : null}
             <ModeToggle mode={mode} onChange={setMode} disabled={data.hourly.length === 0} />
-            <Footer stale={status === 'error'} updatedAt={data.current.observation?.time ?? data.updatedAt} bundle={data} />
+            <Footer stale={status === 'error'} updatedAt={data.current.time ?? data.updatedAt} bundle={data} />
           </View>
         </>
       ) : status === 'loading' ? (

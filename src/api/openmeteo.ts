@@ -36,6 +36,9 @@ const HOURLY = [
   'is_day',
 ] as const;
 
+/** Valores "agora" (o Open-Meteo atualiza-os de 15 em 15 minutos). */
+const CURRENT = ['temperature_2m', 'relative_humidity_2m', 'apparent_temperature'] as const;
+
 const DAILY = [
   'weather_code',
   'temperature_2m_max',
@@ -54,15 +57,24 @@ export interface RawOpenMeteo {
   utc_offset_seconds?: number;
   hourly?: Series<(typeof HOURLY)[number]>;
   daily?: Series<(typeof DAILY)[number]>;
+  current?: Partial<Record<(typeof CURRENT)[number] | 'time', number | null>>;
 }
 
 export interface RawSky {
   hourly?: Series<(typeof SKY)[number]>;
 }
 
+export interface OpenMeteoCurrent {
+  time: Date;
+  temperature: number;
+  humidity: number | null;
+  feelsLike: number | null;
+}
+
 export interface OpenMeteoData {
   hourly: HourlyForecast[];
   daily: DailyForecast[];
+  current: OpenMeteoCurrent | null;
 }
 
 export function openMeteoUrl(latitude: number, longitude: number): string {
@@ -71,6 +83,7 @@ export function openMeteoUrl(latitude: number, longitude: number): string {
     `longitude=${longitude.toFixed(3)}`,
     `hourly=${HOURLY.join(',')}`,
     `daily=${DAILY.join(',')}`,
+    `current=${CURRENT.join(',')}`,
     'timezone=auto',
     'timeformat=unixtime',
     'forecast_days=10',
@@ -219,7 +232,15 @@ export function normalizeOpenMeteo(raw: RawOpenMeteo, sky?: RawSky | null): Open
     });
   });
 
-  return { hourly, daily };
+  const c = raw.current;
+  const cTemp = val(c?.temperature_2m);
+  const cTime = val(c?.time);
+  const current: OpenMeteoCurrent | null =
+    cTemp !== null && cTime !== null
+      ? { time: new Date(cTime * 1000), temperature: cTemp, humidity: val(c?.relative_humidity_2m), feelsLike: val(c?.apparent_temperature) }
+      : null;
+
+  return { hourly, daily, current };
 }
 
 export async function getOpenMeteo(latitude: number, longitude: number): Promise<OpenMeteoData> {

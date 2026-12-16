@@ -53,7 +53,8 @@ export function TemperaturePage({ bundle, timeline, index }: PageProps) {
   ];
   if (temp != null && h?.humidity != null) rows.push({ label: 'Ponto de orvalho', value: deg(dewPoint(temp, h.humidity)) });
   const obs = bundle.current.observation;
-  if (index === 0 && obs) rows.push({ label: 'Medida em', value: obs.stationName });
+  if (index === 0 && obs) rows.push({ label: 'Medida em', value: `${obs.stationName}, ${hhmm(obs.time)}` });
+  else if (index === 0 && bundle.current.source === 'model') rows.push({ label: 'Fonte', value: `Open-Meteo, ${hhmm(bundle.current.time)}` });
   return (
     <DetailPage
       art={<BigTemperature value={temp} size={140} />}

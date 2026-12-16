@@ -224,6 +224,18 @@ describe('getForecastBundle', () => {
     expect(bundle.daily[0].max).toBe(14.8);
   });
 
+  test('com a estação atrasada mais de 75 min, a temperatura de agora vem do Open-Meteo', async () => {
+    openMeteoUp = true;
+    const later = new Date('2026-12-14T13:30:00');
+    const bundle = await getForecastBundle(LISBOA, later);
+    expect(bundle.current).toMatchObject({ source: 'model', temperature: 12.3 });
+    // Com a leitura recente (meia hora depois da última hora publicada), fica a estação.
+    clearMemoryCache();
+    await AsyncStorage.clear();
+    const fresh = await getForecastBundle(LISBOA, new Date('2026-12-14T10:30:00'));
+    expect(fresh.current.source).toBe('station');
+  });
+
   test('se o IPMA falhar de todo, o Open-Meteo serve de reserva', async () => {
     openMeteoUp = true;
     failing = [

@@ -4,6 +4,8 @@ import { AppState } from 'react-native';
 import { getForecastBundle, type ForecastBundle, type Location } from '@/api/ipma';
 import { updateWidgets } from '@/widget/sync';
 
+const REFRESH_MS = 10 * 60 * 1000;
+
 type State =
   | { status: 'loading'; data: null; error: null }
   | { status: 'ready'; data: ForecastBundle; error: null }
@@ -50,7 +52,14 @@ export function useForecast(location: Location, options: { syncWidgets?: boolean
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') load();
     });
-    return () => sub.remove();
+    // Com a app aberta, voltar a pedir de 10 em 10 minutos (as caches decidem se vai à rede).
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') load();
+    }, REFRESH_MS);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
   }, [load]);
 
   return { ...state, refreshing, refresh };

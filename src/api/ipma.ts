@@ -228,7 +228,7 @@ export function pickObservation(
   latitude: number,
   longitude: number,
   now: Date,
-  { maxDistanceKm = 25, maxAgeHours = 3 } = {},
+  { maxDistanceKm = 20, maxAgeHours = 3 } = {},
 ): Observation | null {
   const times = Object.keys(observations ?? {})
     .map((key) => ({ key, time: utcDate(key) }))
@@ -236,22 +236,30 @@ export function pickObservation(
     .filter((t) => now.getTime() - t.time.getTime() <= maxAgeHours * HOUR)
     .sort((a, b) => b.time.getTime() - a.time.getTime());
 
+  // A estação mais próxima nem sempre tem a leitura mais recente (o IPMA publica
+  // as estações com atrasos diferentes). Entre as estações próximas, fica a leitura
+  // mais recente; em empate, a estação mais próxima.
+  let best: Observation | null = null;
   for (const station of nearest(stations, latitude, longitude)) {
     if (station.distanceKm > maxDistanceKm) break;
     for (const { key, time } of times) {
       const obs = observations[key]?.[String(station.id)];
       const temperature = num(obs?.temperatura);
       if (temperature === null) continue;
-      return {
-        stationId: station.id,
-        stationName: station.name,
-        distanceKm: station.distanceKm,
-        time,
-        temperature,
-        humidity: num(obs?.humidade),
-      };
+      if (!best || time.getTime() > best.time.getTime()) {
+        best = {
+          stationId: station.id,
+          stationName: station.name,
+          distanceKm: station.distanceKm,
+          time,
+          temperature,
+          humidity: num(obs?.humidade),
+        };
+      }
+      break; // a leitura mais recente desta estação já foi vista
     }
   }
+  if (best) return best;
   return null;
 }
 
@@ -355,8 +363,9 @@ export async function getCurrentObservation(
 ): Promise<Observation | null> {
   const [stations, { value }] = await Promise.all([
     getStations(),
-    // As observações mudam de hora a hora; 15 min de cache chegam.
-    load<RawObservationsResponse>('/open-data/observation/meteorology/stations/observations.json', 15 * 60 * 1000),
+    // O IPMA publica as leituras de hora a hora, com atraso variável: 10 min de cache
+    // para apanhar a leitura nova pouco depois de sair.
+    load<RawObservationsResponse>('/open-data/observation/meteorology/stations/observations.json', 10 * 60 * 1000),
   ]);
   return pickObservation(value, stations, latitude, longitude, now);
 }
@@ -432,13 +441,21 @@ export async function getForecastBundle(location: Location, now = new Date()): P
     forecastSource === 'openmeteo' ? null : om,
   ).filter((d) => d.date >= today);
 
+  // Temperatura "agora": a leitura da estação se tiver até 75 min; senão o valor
+  // atual do Open-Meteo (mais fresco); senão a estação mesmo atrasada; senão a previsão.
+  const FRESH_MS = 75 * 60 * 1000;
+  const omNow = om?.current ?? null;
   let current: ForecastBundle['current'];
-  if (observation) {
-    current = { temperature: observation.temperature, source: 'station', observation };
+  if (observation && now.getTime() - observation.time.getTime() <= FRESH_MS) {
+    current = { temperature: observation.temperature, source: 'station', observation, time: observation.time };
+  } else if (omNow && (!observation || omNow.time.getTime() > observation.time.getTime())) {
+    current = { temperature: omNow.temperature, source: 'model', observation: null, time: omNow.time };
+  } else if (observation) {
+    current = { temperature: observation.temperature, source: 'station', observation, time: observation.time };
   } else if (hourly[0]?.temperature != null) {
-    current = { temperature: hourly[0].temperature, source: 'forecast', observation: null };
+    current = { temperature: hourly[0].temperature, source: 'forecast', observation: null, time: hourly[0].time };
   } else {
-    current = { temperature: null, source: 'none', observation: null };
+    current = { temperature: null, source: 'none', observation: null, time: null };
   }
 
   return { location, current, hourly, hourlyAll, daily, warnings, forecastSource, openMeteo: om !== null, updatedAt };

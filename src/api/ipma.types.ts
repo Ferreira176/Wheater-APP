@@ -211,7 +211,14 @@ export interface ForecastBundle {
   /** Temperatura "agora": estação mais próxima ou, em último caso, a previsão da hora atual. */
   current: {
     temperature: number | null;
-    source: 'station' | 'forecast' | 'none';
+    /**
+     * station: leitura recente de uma estação do IPMA; model: valor "agora" do
+     * Open-Meteo (atualizado de 15 em 15 min), usado quando a estação está atrasada;
+     * forecast: previsão da hora atual.
+     */
+    source: 'station' | 'model' | 'forecast' | 'none';
+    /** Hora a que o valor se refere. */
+    time?: Date | null;
     observation: Observation | null;
   };
   /** Próximas 24 horas. Vazio se o endpoint horário falhar. */
