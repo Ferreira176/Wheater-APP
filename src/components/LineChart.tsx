@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import type { AxisLabel } from '@/domain/timeline';
 import { useTheme } from '@/state/SettingsContext';
@@ -104,6 +104,7 @@ export function LineChart({ series, labels, selected, min, max, height = 130, ze
 
   // Barras estreitas o suficiente para a primeira não sair do gráfico.
   const barW = Math.min(Math.max(span / n - 3, 3), LEFT * 2);
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
 
   // Cada troço sem falhas é desenhado como uma curva suave.
   const pathOf = (values: (number | null)[]) => {
@@ -165,20 +166,52 @@ export function LineChart({ series, labels, selected, min, max, height = 130, ze
             ) : null}
             {series.map((s, k) =>
               s.bars ? (
-                s.values.map((v, i) =>
-                  v !== null && v > lo ? (
-                    <Rect
-                      key={`${k}-${i}`}
-                      x={x(i) - barW / 2}
-                      y={y(v)}
-                      width={barW}
-                      height={bottom - y(v)}
-                      rx={2}
-                      fill={s.color ?? theme.ink}
-                      opacity={i === selected ? 1 : 0.55}
-                    />
-                  ) : null,
-                )
+                <Fragment key={k}>
+                  <Defs>
+                    <LinearGradient id={`${gid}b${k}`} x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0" stopColor={s.color ?? theme.ink} stopOpacity={1} />
+                      <Stop offset="1" stopColor={s.color ?? theme.ink} stopOpacity={0.55} />
+                    </LinearGradient>
+                  </Defs>
+                  {s.values.map((v, i) => {
+                    const r = Math.min(barW / 2, 6);
+                    // Trilho de fundo: mostra a escala completa (ex.: 100%).
+                    const track = (
+                      <Rect key={`t${i}`} x={x(i) - barW / 2} y={TOP} width={barW} height={bottom - TOP} rx={r} fill={theme.line} opacity={theme.dark ? 0.3 : 0.5} />
+                    );
+                    if (v === null || v - lo < (hi - lo) * 0.01) return track;
+                    const top = Math.min(y(v), bottom - r * 2);
+                    const frac = (v - lo) / (hi - lo || 1);
+                    const isSel = i === selected;
+                    return (
+                      <Fragment key={`${k}-${i}`}>
+                        {track}
+                        <Rect
+                          x={x(i) - barW / 2}
+                          y={top}
+                          width={barW}
+                          height={bottom - top}
+                          rx={r}
+                          fill={`url(#${gid}b${k})`}
+                          // Valores baixos mais claros, altos mais fortes; a barra escolhida a cheio.
+                          opacity={isSel ? 1 : 0.35 + frac * 0.45}
+                        />
+                      </Fragment>
+                    );
+                  })}
+                  {selValue !== null && k === 0 ? (
+                    <SvgText
+                      x={Math.min(Math.max(x(selected), 16), plotW - 16)}
+                      y={Math.max(y(Math.max(selValue, lo)) - 6, 10)}
+                      fontSize={11}
+                      fontWeight="600"
+                      fill={theme.ink}
+                      textAnchor="middle"
+                    >
+                      {fmt(Math.round(selValue * (small ? 10 : 1)) / (small ? 10 : 1))}
+                    </SvgText>
+                  ) : null}
+                </Fragment>
               ) : (
                 <Path
                   key={k}
