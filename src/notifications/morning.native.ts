@@ -13,7 +13,7 @@ import { AndroidImportance } from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 
 import { getForecastBundle, localIsoDate, type ForecastBundle } from '@/api/ipma';
-import { DEFAULT_MORNING, SETTINGS_KEY, type Settings } from '@/state/SettingsContext';
+import { DEFAULT_MORNING, SETTINGS_KEY, type Settings } from '@/state/settingsShared';
 import { widgetLocation } from '@/widget/data';
 import { updateWidgets } from '@/widget/sync';
 

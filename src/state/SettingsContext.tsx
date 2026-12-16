@@ -7,25 +7,11 @@ import { THEMES, type Theme, type ThemeId } from '@/theme/themes';
 import { rescheduleMorning } from '@/notifications/morning';
 import { updateWidgets } from '@/widget/sync';
 
-/** Definições da app, guardadas no telemóvel. */
-export interface Settings {
-  /** 'auto' segue o modo claro/escuro do sistema (Papel ou Meia-noite). */
-  theme: ThemeId | 'auto';
-  minimal: boolean;
-  haptics: boolean;
-  /** Notificação da manhã com o resumo do dia. */
-  morning: MorningSettings;
-}
+import { DEFAULT_MORNING, SETTINGS_KEY, type Settings } from './settingsShared';
 
-export interface MorningSettings {
-  enabled: boolean;
-  hour: number;
-  minute: number;
-}
+export { DEFAULT_MORNING, SETTINGS_KEY, type MorningSettings, type Settings } from './settingsShared';
 
-export const DEFAULT_MORNING: MorningSettings = { enabled: true, hour: 7, minute: 30 };
 const DEFAULTS: Settings = { theme: 'auto', minimal: false, haptics: true, morning: DEFAULT_MORNING };
-export const SETTINGS_KEY = 'wheater:settings:v1';
 const KEY = SETTINGS_KEY;
 
 interface SettingsState {

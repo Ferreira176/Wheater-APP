@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getForecastBundle, LISBOA, type ForecastBundle, type Location } from '@/api/ipma';
 import { LAST_GPS_KEY, STORAGE_KEY, type LocationMode } from '@/state/LocationContext';
-import { SETTINGS_KEY, type Settings } from '@/state/SettingsContext';
+import { SETTINGS_KEY, type Settings } from '@/state/settingsShared';
 
 async function readJson<T>(key: string): Promise<T | null> {
   try {
