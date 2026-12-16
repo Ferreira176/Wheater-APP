@@ -33,6 +33,8 @@ export interface WidgetData {
   location: Location;
   gps: boolean;
   theme: Settings['theme'];
+  /** Ainda à espera da previsão (mostra "A carregar…" em vez de "Sem dados"). */
+  loading?: boolean;
 }
 
 /** Previsão para o widget; se falhar, `bundle` fica null e o widget mostra só o lugar. */

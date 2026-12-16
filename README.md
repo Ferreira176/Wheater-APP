@@ -1,4 +1,4 @@
-# BestTempo
+# AlphaWeather
 
 Previsão do tempo minimalista para Portugal, com dados abertos do [IPMA](https://api.ipma.pt/).
 
@@ -31,7 +31,7 @@ nos servidores da Expo (de graça, sem precisar do Android Studio):
    Na primeira vez pergunta se cria o projeto na Expo e a chave de assinatura: responde que sim a tudo.
 3. Quando acabar (10 a 20 minutos), aparece um link e um código QR. Abre-o no telemóvel,
    descarrega o APK e instala-o (o Android pede para autorizar a instalação de fontes desconhecidas).
-4. No ecrã inicial: toque longo → Widgets → BestTempo. Há três:
+4. No ecrã inicial: toque longo → Widgets → AlphaWeather. Há três:
    **Agora** (2×2), **Próximas horas** (4×2) e **Próximos dias** (4×2).
 
 Os widgets mostram o mesmo lugar e o mesmo tema da app e atualizam-se de 30 em 30 minutos

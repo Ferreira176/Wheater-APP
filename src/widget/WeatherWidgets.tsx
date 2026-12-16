@@ -1,3 +1,7 @@
+'use no memo';
+// O React Compiler transforma os componentes e a biblioteca dos widgets deixa de os
+// conseguir ler (o widget fica transparente). Este ficheiro fica de fora do compilador.
+
 /**
  * Widgets do ecrã inicial (Android), feitos com react-native-android-widget.
  * Só aceitam FlexWidget, TextWidget e SvgWidget: nada de View/Text normais.
@@ -21,6 +25,7 @@ export interface WidgetProps {
   gps: boolean;
   theme: Theme;
   now: Date;
+  loading?: boolean;
 }
 
 /** As cores do tema são hex simples (#RRGGBB). */
@@ -70,20 +75,24 @@ function Place({ theme, location, gps, warningColor }: { theme: Theme; location:
   );
 }
 
-function NoData({ theme }: { theme: Theme }) {
+function NoData({ theme, loading }: { theme: Theme; loading?: boolean }) {
   return (
-    <TextWidget text="Sem dados. Toca para abrir." style={{ fontSize: 12, color: col(theme.muted), fontFamily: 'Inter' }} maxLines={2} />
+    <TextWidget
+      text={loading ? 'A carregar…' : 'Sem dados. Toca para abrir.'}
+      style={{ fontSize: 12, color: col(theme.muted), fontFamily: 'Inter' }}
+      maxLines={2}
+    />
   );
 }
 
 /** Pequeno (2×2): lugar, ícone, temperatura, condição e máx/mín. */
-export function NowWidget({ bundle, location, gps, theme, now }: WidgetProps) {
-  const label = `BestTempo, ${location.name}`;
+export function NowWidget({ bundle, location, gps, theme, now, loading }: WidgetProps) {
+  const label = `AlphaWeather, ${location.name}`;
   if (!bundle) {
     return (
       <Frame theme={theme} label={label}>
         <Place theme={theme} location={location} gps={gps} />
-        <NoData theme={theme} />
+        <NoData theme={theme} loading={loading} />
       </Frame>
     );
   }
@@ -155,18 +164,18 @@ function WideHeader({ bundle, location, gps, theme, now }: WidgetProps & { bundl
 
 /** Médio (4×2): agora e as próximas horas (de 2 em 2 h). */
 export function HoursWidget(props: WidgetProps) {
-  const { bundle, theme, location, now } = props;
+  const { bundle, theme, location, now, loading } = props;
   if (!bundle) {
     return (
-      <Frame theme={theme} label={`BestTempo, ${location.name}`}>
+      <Frame theme={theme} label={`AlphaWeather, ${location.name}`}>
         <Place theme={theme} location={location} gps={props.gps} />
-        <NoData theme={theme} />
+        <NoData theme={theme} loading={loading} />
       </Frame>
     );
   }
   const hours: HourlyForecast[] = bundle.hourly.filter((_, i) => i > 0 && i % 2 === 0).slice(0, 6);
   return (
-    <Frame theme={theme} label={`BestTempo, ${location.name}, próximas horas`}>
+    <Frame theme={theme} label={`AlphaWeather, ${location.name}, próximas horas`}>
       <WideHeader {...props} bundle={bundle} />
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', marginTop: 6 }}>
         {hours.map((h) => {
@@ -189,18 +198,18 @@ export function HoursWidget(props: WidgetProps) {
 
 /** Médio (4×2): próximos dias com máxima e mínima. */
 export function WeekWidget(props: WidgetProps) {
-  const { bundle, theme, location, now } = props;
+  const { bundle, theme, location, now, loading } = props;
   if (!bundle) {
     return (
-      <Frame theme={theme} label={`BestTempo, ${location.name}`}>
+      <Frame theme={theme} label={`AlphaWeather, ${location.name}`}>
         <Place theme={theme} location={location} gps={props.gps} />
-        <NoData theme={theme} />
+        <NoData theme={theme} loading={loading} />
       </Frame>
     );
   }
   const days = bundle.daily.slice(0, 5);
   return (
-    <Frame theme={theme} label={`BestTempo, ${location.name}, próximos dias`}>
+    <Frame theme={theme} label={`AlphaWeather, ${location.name}, próximos dias`}>
       <WideHeader {...props} bundle={bundle} />
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', marginTop: 6 }}>
         {days.map((d, i) => (

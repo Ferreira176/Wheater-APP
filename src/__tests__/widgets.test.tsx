@@ -17,11 +17,20 @@ import stations from './fixtures/stations.json';
 import uv from './fixtures/uv.json';
 import warnings from './fixtures/warnings.json';
 
-// O módulo nativo dos widgets não existe nos testes: só precisamos dos nomes dos componentes.
+// O módulo nativo dos widgets não existe nos testes: usar só os componentes (JS puro) da biblioteca.
 jest.mock('react-native-android-widget', () => {
-  const make = (name: string) => Object.assign(() => null, { __name__: name });
-  return { FlexWidget: make('FlexWidget'), TextWidget: make('TextWidget'), SvgWidget: make('SvgWidget') };
+  const lib = 'react-native-android-widget/lib/commonjs/widgets';
+  return {
+    FlexWidget: jest.requireActual<{ FlexWidget: unknown }>(`${lib}/FlexWidget`).FlexWidget,
+    TextWidget: jest.requireActual<{ TextWidget: unknown }>(`${lib}/TextWidget`).TextWidget,
+    SvgWidget: jest.requireActual<{ SvgWidget: unknown }>(`${lib}/SvgWidget`).SvgWidget,
+  };
 });
+
+// A mesma função que a biblioteca usa para transformar o JSX no que o Android desenha.
+const { buildWidgetTree } = jest.requireActual<{ buildWidgetTree: (el: ReactElement) => { type: string; children?: unknown[] } }>(
+  'react-native-android-widget/lib/commonjs/api/build-widget-tree',
+);
 
 const NOW = new Date('2026-12-14T11:20:00');
 
@@ -56,6 +65,7 @@ function toHtml(node: ReactNode): string {
     .join(';');
   switch (type.__name__) {
     case 'FlexWidget':
+    case 'LinearLayoutWidget':
       return `<div style="display:flex;box-sizing:border-box;flex-direction:${st.flexDirection ?? 'column'};align-items:${st.alignItems ?? 'stretch'};justify-content:${st.justifyContent ?? 'flex-start'};${css}">${toHtml(el.props.children)}</div>`;
     case 'TextWidget':
       return `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${css}">${String(el.props.text)}</div>`;
@@ -106,6 +116,15 @@ describe('widgets', () => {
 
   test('sem dados mostra só o lugar e um aviso', () => {
     expect(toHtml(<NowWidget {...props()} bundle={null} />)).toContain('Sem dados');
+  });
+
+  test('a biblioteca consegue converter todos os widgets (senão ficam transparentes)', () => {
+    for (const el of [<NowWidget key="a" {...props()} />, <HoursWidget key="h" {...props()} />, <WeekWidget key="w" {...props()} />]) {
+      const tree = buildWidgetTree(el);
+      expect(tree.type).toBeTruthy();
+      expect(tree.children?.length).toBeGreaterThan(0);
+    }
+    expect(buildWidgetTree(<NowWidget {...props()} bundle={null} loading />).type).toBeTruthy();
   });
 
   test('tema automático dá versões clara e escura', () => {
