@@ -86,7 +86,7 @@ function scene(icon: WeatherIcon): Scene {
     case 'snow':
       return { star: null, cloud: { balls: cloud(0, -18, 0.9), tone: 'light' }, extra: 'snow' };
     case 'fog':
-      return { star: { x: 120, y: 54, r: 32 }, cloud: null, extra: 'fog' };
+      return { star: { x: 112, y: 64, r: 36 }, cloud: null, extra: 'fog' };
     case 'frost':
       return { star: { x: 100, y: 70, r: 42 }, cloud: null, extra: 'frost' };
   }
@@ -296,6 +296,10 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
               <Stop offset="0.55" stopColor={LIGHT[1]} />
               <Stop offset="1" stopColor={LIGHT[2]} />
             </RadialGradient>
+            <RadialGradient id={id('haze')} cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={night ? 0.25 : 0.55} />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+            </RadialGradient>
             <LinearGradient id={id('fog')} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor="#FAFAFC" />
               <Stop offset="0.5" stopColor="#D9DAE0" />
@@ -351,19 +355,34 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
               ))
             : null}
 
-          {sc.extra === 'fog'
-            ? [
-                { x: 28, y: 80, w: 124 },
-                { x: 58, y: 98, w: 118 },
-                { x: 20, y: 116, w: 108 },
-                { x: 66, y: 134, w: 96 },
-              ].map((f, i) => (
-                <G key={i}>
-                  <Rect x={f.x} y={f.y} width={f.w} height={13} rx={6.5} fill={`url(#${id('fog')})`} />
-                  <Rect x={f.x + 8} y={f.y + 2.5} width={f.w * 0.35} height={3} rx={1.5} fill="#FFFFFF" opacity={0.8} />
+          {sc.extra === 'fog' ? (
+            <G>
+              {/* Névoa difusa por cima do sol, para parecer meio escondido */}
+              <Ellipse cx={104} cy={86} rx={84} ry={30} fill={`url(#${id('haze')})`} />
+              {FOG_BANDS.map((band, i) => (
+                <G key={i} opacity={band.opacity}>
+                  <Defs>
+                    <LinearGradient
+                      id={id(`fogb${i}`)}
+                      gradientUnits="userSpaceOnUse"
+                      x1="0"
+                      y1={band.y - 14}
+                      x2="0"
+                      y2={band.y + 10}
+                    >
+                      <Stop offset="0" stopColor={LIGHT[0]} />
+                      <Stop offset="0.6" stopColor={LIGHT[1]} />
+                      <Stop offset="1" stopColor={LIGHT[2]} />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect x={band.x} y={band.y - 6} width={band.w} height={16} rx={8} fill={`url(#${id(`fogb${i}`)})`} />
+                  {band.bumps.map(([dx, r], j) => (
+                    <Ellipse key={j} cx={band.x + dx} cy={band.y} rx={r * 1.3} ry={r} fill={`url(#${id(`fogb${i}`)})`} />
+                  ))}
                 </G>
-              ))
-            : null}
+              ))}
+            </G>
+          ) : null}
 
           {sc.extra === 'frost'
             ? [
@@ -394,6 +413,13 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
     </View>
   );
 }
+
+/** Faixas de névoa: posição, largura, opacidade e "gomos" [dx, raio] em cima. */
+const FOG_BANDS: { x: number; y: number; w: number; opacity: number; bumps: [number, number][] }[] = [
+  { x: 40, y: 86, w: 112, opacity: 0.85, bumps: [[18, 9], [44, 12], [72, 10], [96, 8]] },
+  { x: 58, y: 114, w: 116, opacity: 0.92, bumps: [[16, 8], [40, 11], [68, 13], [96, 9]] },
+  { x: 28, y: 136, w: 118, opacity: 1, bumps: [[18, 10], [46, 12], [76, 10], [100, 8]] },
+];
 
 /** Inclinação dos traços de chuva (deslocamento em x por cada unidade em y). */
 const SLANT = 0.22;
