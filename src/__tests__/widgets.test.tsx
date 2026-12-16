@@ -154,7 +154,7 @@ describe('widgets', () => {
       ['semana', <WeekWidget key="s" {...props()} />, 350, 170],
       ['agora-escuro', <NowWidget key="ad" {...props(THEMES['meia-noite'])} />, 170, 170],
       ['horas-escuro', <HoursWidget key="hd" {...props(THEMES['meia-noite'])} />, 350, 170],
-      ['semana-cobalto', <WeekWidget key="sc" {...props(THEMES.cobalto)} />, 350, 170],
+      ['semana-cobalto', <WeekWidget key="sc" {...props(THEMES.alpha)} />, 350, 170],
     ] as const) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       (require('fs') as { writeFileSync: (p: string, d: string) => void }).writeFileSync(`${out}/${name}.html`, page(box(w, h, toHtml(el))));

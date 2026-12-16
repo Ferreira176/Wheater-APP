@@ -44,7 +44,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setSettings({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) }))
+      .then((raw) => {
+        if (!raw) return;
+        const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
+        // Temas antigos que já não existem voltam ao automático.
+        if (saved.theme !== 'auto' && !THEMES[saved.theme]) saved.theme = 'auto';
+        setSettings(saved);
+      })
       .catch(() => {});
   }, []);
 
