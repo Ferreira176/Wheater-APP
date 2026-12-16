@@ -27,6 +27,8 @@ const MOON: Palette = ['#FFFEF8', '#E6E0CB', '#A39B82'];
 const LIGHT: Palette = ['#FFFFFF', '#E9EAEF', '#AEB1BC'];
 const DROP: Palette = ['#E3EEFF', '#4C8DF6', '#1A47B0'];
 const DEFAULT_CLAY: Palette = ['#8A8A90', '#2E2E33', '#0A0A0C'];
+// Nuvens de chuva: sempre cinzento-escuro, seja qual for o tema.
+const RAIN_GREY: Palette = ['#9EA3AD', '#4B505A', '#1E2128'];
 
 interface Ball {
   x: number;
@@ -58,6 +60,8 @@ interface Scene {
   cloud: CloudSpec | null;
   back?: CloudSpec | null;
   extra: Extra;
+  /** Trovoada: além do raio, também chove. */
+  rain?: boolean;
 }
 
 function scene(icon: WeatherIcon): Scene {
@@ -70,7 +74,7 @@ function scene(icon: WeatherIcon): Scene {
       return {
         star: { x: 126, y: 56, r: 34 },
         back: { balls: cloud(28, -10, 0.6), tone: 'light' },
-        cloud: { balls: cloud(-6, 12, 0.92), tone: 'clay' },
+        cloud: { balls: cloud(-6, 12, 0.92), tone: 'light' },
         extra: null,
       };
     case 'drizzle':
@@ -78,7 +82,7 @@ function scene(icon: WeatherIcon): Scene {
     case 'rain':
       return { star: null, cloud: { balls: cloud(0, -18, 0.9), tone: 'clay' }, extra: 'drops' };
     case 'storm':
-      return { star: null, cloud: { balls: cloud(0, -20, 0.9), tone: 'clay' }, extra: 'bolt' };
+      return { star: null, cloud: { balls: cloud(0, -20, 0.9), tone: 'clay' }, extra: 'bolt', rain: true };
     case 'snow':
       return { star: null, cloud: { balls: cloud(0, -18, 0.9), tone: 'light' }, extra: 'snow' };
     case 'fog':
@@ -128,12 +132,16 @@ interface Props {
   animated?: boolean;
   /** Data para a fase da lua (por omissão, agora). */
   date?: Date;
+  /** Força da chuva, de 0 (chuvisco) a 1 (chuva forte): número, tamanho e velocidade das gotas. */
+  rainIntensity?: number | null;
 }
 
-export function WeatherIllustration({ icon, night = false, size = 220, animated = false, clay = DEFAULT_CLAY, date }: Props) {
+export function WeatherIllustration({ icon, night = false, size = 220, animated = false, clay = DEFAULT_CLAY, date, rainIntensity }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const id = (name: string) => `${uid}${name}`;
   const sc = scene(icon);
+  const rainy = sc.extra === 'drops' || sc.extra === 'drizzle' || !!sc.rain;
+  const intensity = clamp01(rainIntensity ?? (sc.extra === 'drizzle' ? 0.2 : sc.rain ? 0.75 : 0.55));
 
   const [float] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -153,7 +161,7 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
   const phase = moonPhase(date ?? new Date());
 
   const renderCloud = (c: CloudSpec, key: string) => {
-    const pal = c.tone === 'light' ? LIGHT : clay;
+    const pal = c.tone === 'light' ? LIGHT : RAIN_GREY;
     const b = bbox(c.balls);
     const gid = id(`c${key}`);
     return (
@@ -331,16 +339,13 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
             </>
           ) : null}
 
-          {(sc.extra === 'drops' || sc.extra === 'drizzle') && !animated
-            ? (sc.extra === 'drops' ? DROPS : DROPS.slice(0, 3)).map((d, i) => {
-                const s = sc.extra === 'drops' ? 6.5 : 4.5;
-                return (
-                  <G key={i}>
-                    <Path d={dropPath(d.x, d.y, s)} fill={`url(#${id('drop')})`} />
-                    <Ellipse cx={d.x - s * 0.35} cy={d.y - s * 0.1} rx={s * 0.22} ry={s * 0.45} fill="#FFFFFF" opacity={0.7} />
-                  </G>
-                );
-              })
+          {rainy && !animated
+            ? rainDrops(intensity, !!sc.rain).map((d, i) => (
+                <G key={i}>
+                  <Path d={dropPath(d.x, d.y + d.phase * 18, d.s)} fill={`url(#${id('drop')})`} />
+                  <Ellipse cx={d.x - d.s * 0.35} cy={d.y + d.phase * 18 - d.s * 0.1} rx={d.s * 0.22} ry={d.s * 0.45} fill="#FFFFFF" opacity={0.7} />
+                </G>
+              ))
             : null}
 
           {sc.extra === 'bolt' ? (
@@ -400,69 +405,147 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
             : null}
         </Svg>
       </Animated.View>
-      {(sc.extra === 'drops' || sc.extra === 'drizzle') && animated ? (
-        <FallingDrops size={size} light={sc.extra === 'drizzle'} />
-      ) : null}
+      {rainy && animated ? <FallingDrops size={size} intensity={intensity} storm={!!sc.rain} /> : null}
     </View>
   );
 }
 
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** Número pseudo-aleatório estável (mesmas gotas em cada render). */
+function rand(i: number, salt: number) {
+  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+interface RainDrop {
+  x: number;
+  y: number;
+  /** Tamanho (raio). */
+  s: number;
+  /** Desfasamento no ciclo, 0 a 1. */
+  phase: number;
+}
+
 /**
- * Gotas a cair por baixo da nuvem, em ciclo e desfasadas. Cada gota é uma View
- * animada (transform e opacidade no thread nativo), por cima do SVG.
+ * Gotas debaixo da nuvem. Chuvisco: poucas, pequenas e lentas.
+ * Chuva forte: muitas, maiores e rápidas.
  */
-function FallingDrops({ size, light }: { size: number; light: boolean }) {
+function rainDrops(intensity: number, storm = false): RainDrop[] {
+  const n = Math.round(4 + intensity * 16);
+  const s = 3.2 + intensity * 2.6;
+  const drops = Array.from({ length: n }, (_, i) => ({
+    x: 52 + ((i + rand(i, 1) * 0.8) / n) * 100,
+    y: 116 + rand(i, 2) * 10,
+    s: s * (0.8 + rand(i, 3) * 0.35),
+    phase: (i * 0.618 + rand(i, 4) * 0.3) % 1,
+  }));
+  // Trovoada: deixar o raio à vista.
+  return storm ? drops.filter((d) => d.x < 82 || d.x > 132) : drops;
+}
+
+/**
+ * Valor de uma animação em ciclo, desfasado: devolve inputRange/outputRange para
+ * `master` (0→1, linear) que dão f((master + phase) mod 1), com f definida por pontos.
+ */
+function shifted(points: [number, number][], phase: number) {
+  const at = (p: number) => {
+    for (let k = 1; k < points.length; k++) {
+      const [p0, v0] = points[k - 1];
+      const [p1, v1] = points[k];
+      if (p <= p1) return v0 + ((v1 - v0) * (p - p0)) / (p1 - p0 || 1);
+    }
+    return points[points.length - 1][1];
+  };
+  const cut = 1 - phase;
+  const inputs = new Set<number>([0, 1]);
+  for (const [p] of points) inputs.add((p - phase + 1) % 1);
+  const input: number[] = [];
+  const output: number[] = [];
+  for (const m of [...inputs].sort((x, y) => x - y)) {
+    if (Math.abs(m - cut) < 1e-6 && m > 0 && m < 1) {
+      // Fim do ciclo desta gota: salta do último valor para o primeiro.
+      input.push(m - 1e-4, m);
+      output.push(at(1), at(0));
+      continue;
+    }
+    input.push(m);
+    output.push(at((m + phase) % 1));
+  }
+  return { inputRange: input, outputRange: output };
+}
+
+/**
+ * Gotas a cair por baixo da nuvem. Um só relógio (linear, em ciclo) move todas as
+ * gotas, cada uma desfasada; corre no thread nativo, por isso fica fluido.
+ */
+function FallingDrops({ size, intensity, storm }: { size: number; intensity: number; storm: boolean }) {
   const k = size / 200;
-  const drops = light ? DROPS.slice(0, 3) : DROPS;
-  const s = (light ? 4.5 : 6.5) * k;
-  const [anims] = useState(() => drops.map(() => new Animated.Value(0)));
+  const drops = rainDrops(intensity, storm);
+  const fall = (22 + intensity * 14) * k;
+  // Chuvisco: 1,6 s por queda; chuva forte: 0,55 s.
+  const duration = Math.round(1600 - intensity * 1050);
+  const [master] = useState(() => new Animated.Value(0));
   useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
     let cancelled = false;
-    const loops: Animated.CompositeAnimation[] = [];
     AccessibilityInfo.isReduceMotionEnabled()
       .catch(() => false)
       .then((reduce) => {
         if (cancelled) return;
-        anims.forEach((a, i) => {
-          if (reduce) {
-            a.setValue(0.5);
-            return;
-          }
-          const loop = Animated.loop(
-            Animated.sequence([
-              Animated.delay(i * 170),
-              Animated.timing(a, { toValue: 1, duration: light ? 1300 : 850, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-              Animated.timing(a, { toValue: 0, duration: 0, useNativeDriver: true }),
-              Animated.delay((drops.length - i) * 170),
-            ]),
-          );
-          loops.push(loop);
-          loop.start();
-        });
+        if (reduce) {
+          master.setValue(0.5);
+          return;
+        }
+        master.setValue(0);
+        loop = Animated.loop(Animated.timing(master, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: true }));
+        loop.start();
       });
     return () => {
       cancelled = true;
-      loops.forEach((l) => l.stop());
+      loop?.stop();
     };
-  }, [anims, drops.length, light]);
+  }, [master, duration]);
 
-  const w = s * 2.4;
-  const h = s * 3.2;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: (size * 160) / 200 }}>
       {drops.map((d, i) => {
-        const a = anims[i];
-        const translateY = a.interpolate({ inputRange: [0, 1], outputRange: [-14 * k, 30 * k] });
-        const opacity = a.interpolate({ inputRange: [0, 0.15, 0.75, 1], outputRange: [0, 1, 1, 0] });
+        const s = d.s * k;
+        const w = s * 2.4;
+        // Chuva forte: gotas mais esticadas (parecem riscos a cair depressa).
+        const stretch = 1 + intensity * 0.6;
+        const h = s * 3.2 * stretch;
+        const translateY = master.interpolate(
+          shifted(
+            [
+              [0, -10 * k],
+              [1, fall],
+            ],
+            d.phase,
+          ),
+        );
+        const opacity = master.interpolate(
+          shifted(
+            [
+              [0, 0],
+              [0.12, 1],
+              [0.78, 1],
+              [1, 0],
+            ],
+            d.phase,
+          ),
+        );
         return (
           <Animated.View
             key={i}
             style={{ position: 'absolute', left: d.x * k - w / 2, top: d.y * k - h * 0.6, width: w, height: h, opacity, transform: [{ translateY }] }}
           >
-            <Svg width={w} height={h} viewBox={`${-1.2} ${-1.9} 2.4 3.2`}>
-              <Path d={dropPath(0, 0, 1)} fill={DROP[1]} />
-              <Path d={dropPath(0.12, 0.12, 0.7)} fill={DROP[2]} opacity={0.35} />
-              <Ellipse cx={-0.35} cy={-0.1} rx={0.22} ry={0.45} fill="#FFFFFF" opacity={0.75} />
+            <Svg width={w} height={h} viewBox={`${-1.2} ${-1.9 * stretch} 2.4 ${3.2 * stretch}`}>
+              <G transform={`scale(1 ${stretch})`}>
+                <Path d={dropPath(0, 0, 1)} fill={DROP[1]} />
+                <Path d={dropPath(0.12, 0.12, 0.7)} fill={DROP[2]} opacity={0.35} />
+                <Ellipse cx={-0.35} cy={-0.1} rx={0.22} ry={0.45} fill="#FFFFFF" opacity={0.75} />
+              </G>
             </Svg>
           </Animated.View>
         );

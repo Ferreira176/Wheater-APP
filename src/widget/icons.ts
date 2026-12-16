@@ -10,6 +10,8 @@ type Palette = readonly [string, string, string];
 
 const SUN: Palette = ['#FFE9A8', '#F0AE1E', '#A9670A'];
 const LIGHT: Palette = ['#FFFFFF', '#E6E6EA', '#A9A9B2'];
+// Nuvens de chuva: cinzento-escuro fixo (não muda com o tema).
+const RAIN_GREY: Palette = ['#9EA3AD', '#4B505A', '#1E2128'];
 const MOON: Palette = ['#FFFBEA', '#E9E2C6', '#B9B095'];
 const DROP = '#4C8DF6';
 
@@ -76,8 +78,8 @@ const flakes = (y: number) =>
     .join('');
 
 /**
- * SVG de um tipo de tempo. `clay` são as cores das nuvens escuras do tema
- * (as mesmas da app), para o widget combinar com o tema escolhido.
+ * SVG de um tipo de tempo. As nuvens são sempre brancas, ou cinzento-escuras
+ * quando chove; `clay` (cores do tema) já não muda as nuvens.
  */
 export function weatherSvg(icon: WeatherIcon, night: boolean, clay: Palette, date = new Date()): string {
   const defs =
@@ -85,9 +87,9 @@ export function weatherSvg(icon: WeatherIcon, night: boolean, clay: Palette, dat
     radial('sun', SUN) +
     radial('moon', MOON) +
     radial('light', LIGHT) +
-    radial('dark', clay) +
+    radial('dark', RAIN_GREY) +
     volume('light', LIGHT) +
-    volume('dark', clay) +
+    volume('dark', RAIN_GREY) +
     '<radialGradient id="glow"><stop offset="0.6" stop-color="#F0AE1E" stop-opacity="0.25"/><stop offset="1" stop-color="#F0AE1E" stop-opacity="0"/></radialGradient>' +
     '<radialGradient id="mglow"><stop offset="0.6" stop-color="#FFF6D0" stop-opacity="0.25"/><stop offset="1" stop-color="#FFF6D0" stop-opacity="0"/></radialGradient>' +
     '</defs>';
@@ -101,10 +103,10 @@ export function weatherSvg(icon: WeatherIcon, night: boolean, clay: Palette, dat
       body = star(60, 38, 24) + cloud('light', 44, 64, 1);
       break;
     case 'cloudy':
-      body = cloud('dark', 58, 40, 0.85) + cloud('light', 44, 60, 1);
+      body = cloud('light', 58, 40, 0.85) + cloud('light', 44, 60, 1);
       break;
     case 'drizzle':
-      body = cloud('light', 50, 42, 1) + drops(66, 2);
+      body = cloud('dark', 50, 42, 1) + drops(66, 2);
       break;
     case 'rain':
       body = cloud('dark', 50, 40, 1) + drops(64, 3);
