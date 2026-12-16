@@ -8,10 +8,13 @@ import type { WeatherIcon } from '@/domain/weatherTypes';
 
 type Palette = readonly [string, string, string];
 
-const SUN: Palette = ['#FF8A7A', '#F0362A', '#A3150C'];
+const SUN: Palette = ['#FFE9A8', '#F0AE1E', '#A9670A'];
 const LIGHT: Palette = ['#FFFFFF', '#E6E6EA', '#A9A9B2'];
 const MOON: Palette = ['#FFFBEA', '#E9E2C6', '#B9B095'];
 const DROP = '#4C8DF6';
+
+const volume = (id: string, p: Palette) =>
+  `<radialGradient id="${id}v" cx="40%" cy="34%" r="66%" fx="34%" fy="26%"><stop offset="0" stop-color="${p[0]}" stop-opacity="0.7"/><stop offset="0.5" stop-color="${p[1]}" stop-opacity="0"/><stop offset="0.86" stop-color="${p[2]}" stop-opacity="0"/><stop offset="1" stop-color="${p[2]}" stop-opacity="0.45"/></radialGradient>`;
 
 const radial = (id: string, p: Palette) =>
   `<radialGradient id="${id}" cx="38%" cy="30%" r="78%" fx="30%" fy="24%"><stop offset="0" stop-color="${p[0]}"/><stop offset="0.5" stop-color="${p[1]}"/><stop offset="1" stop-color="${p[2]}"/></radialGradient>`;
@@ -25,8 +28,13 @@ function cloud(id: string, x: number, y: number, s: number): string {
     [24, 8, 11],
     [0, 10, 14],
   ];
-  return balls
-    .map(([dx, dy, r]) => `<circle cx="${(x + dx * s).toFixed(1)}" cy="${(y + dy * s).toFixed(1)}" r="${(r * s).toFixed(1)}" fill="url(#${id})"/>`)
+  // De trás para a frente, cada esfera opaca com o seu volume.
+  return [...balls]
+    .sort((a, b) => a[1] - b[1])
+    .map(([dx, dy, r]) => {
+      const c = `cx="${(x + dx * s).toFixed(1)}" cy="${(y + dy * s).toFixed(1)}" r="${(r * s).toFixed(1)}"`;
+      return `<circle ${c} fill="url(#${id})"/><circle ${c} fill="url(#${id}v)"/>`;
+    })
     .join('');
 }
 
@@ -78,7 +86,9 @@ export function weatherSvg(icon: WeatherIcon, night: boolean, clay: Palette, dat
     radial('moon', MOON) +
     radial('light', LIGHT) +
     radial('dark', clay) +
-    '<radialGradient id="glow"><stop offset="0.6" stop-color="#F0362A" stop-opacity="0.25"/><stop offset="1" stop-color="#F0362A" stop-opacity="0"/></radialGradient>' +
+    volume('light', LIGHT) +
+    volume('dark', clay) +
+    '<radialGradient id="glow"><stop offset="0.6" stop-color="#F0AE1E" stop-opacity="0.25"/><stop offset="1" stop-color="#F0AE1E" stop-opacity="0"/></radialGradient>' +
     '<radialGradient id="mglow"><stop offset="0.6" stop-color="#FFF6D0" stop-opacity="0.25"/><stop offset="1" stop-color="#FFF6D0" stop-opacity="0"/></radialGradient>' +
     '</defs>';
   const star = (x: number, y: number, r: number) => (night ? moon(x, y, r, date) : sun(x, y, r));

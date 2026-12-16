@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Animated, Easing, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
 import Svg, { Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { moonPhase, moonShadowPath } from '@/domain/astro';
@@ -21,7 +21,8 @@ export { moonShadowPath };
 
 type Palette = readonly [highlight: string, base: string, shade: string];
 
-const SUN: Palette = ['#FFB199', '#F0362A', '#9E120B'];
+// Amarelo torrado (dourado/mostarda), com sombra cor de caramelo.
+const SUN: Palette = ['#FFE9A8', '#F0AE1E', '#A9670A'];
 const MOON: Palette = ['#FFFEF8', '#E6E0CB', '#A39B82'];
 const LIGHT: Palette = ['#FFFFFF', '#E9EAEF', '#AEB1BC'];
 const DROP: Palette = ['#E3EEFF', '#4C8DF6', '#1A47B0'];
@@ -176,18 +177,31 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
             <Stop offset="0" stopColor="#000" stopOpacity={0} />
             <Stop offset="1" stopColor="#000" stopOpacity={c.tone === 'light' ? 0.22 : 0.4} />
           </LinearGradient>
+          {/* Volume de cada esfera (relativo à própria esfera) */}
+          <RadialGradient id={`${gid}vol`} cx="40%" cy="34%" r="66%" fx="34%" fy="26%">
+            <Stop offset="0" stopColor={pal[0]} stopOpacity={c.tone === 'light' ? 0.8 : 0.5} />
+            <Stop offset="0.5" stopColor={pal[1]} stopOpacity={0} />
+            <Stop offset="0.86" stopColor={pal[2]} stopOpacity={0} />
+            <Stop offset="1" stopColor={pal[2]} stopOpacity={c.tone === 'light' ? 0.38 : 0.55} />
+          </RadialGradient>
           <RadialGradient id={`${gid}hl`} cx="50%" cy="50%" r="50%">
             <Stop offset="0" stopColor="#FFFFFF" stopOpacity={c.tone === 'light' ? 0.9 : 0.45} />
             <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        {c.balls.map((ball, i) => (
-          <Ellipse key={`b${i}`} cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid})`} />
-        ))}
-        {/* Sombra em baixo (oclusão ambiente) */}
-        {c.balls.map((ball, i) => (
-          <Ellipse key={`o${i}`} cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid}ao)`} />
-        ))}
+        {/* Esfera a esfera, de trás (em cima) para a frente (em baixo): cada uma
+            opaca, com sombra em baixo e um volume próprio (luz no topo, bordo escuro),
+            para os "gomos" da nuvem se verem como na plasticina. */}
+        {[...c.balls]
+          .map((ball, i) => ({ ball, i }))
+          .sort((p, q) => p.ball.y + p.ball.r * 0.3 - (q.ball.y + q.ball.r * 0.3))
+          .map(({ ball, i }) => (
+            <G key={`b${i}`}>
+              <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid})`} />
+              <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid}ao)`} />
+              <Ellipse cx={ball.x} cy={ball.y} rx={ball.r} ry={ball.r} fill={`url(#${gid}vol)`} />
+            </G>
+          ))}
         {/* Brilhos especulares nas três esferas maiores */}
         {c.balls.slice(0, 3).map((ball, i) => (
           <Ellipse
@@ -317,7 +331,7 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
             </>
           ) : null}
 
-          {sc.extra === 'drops' || sc.extra === 'drizzle'
+          {(sc.extra === 'drops' || sc.extra === 'drizzle') && !animated
             ? (sc.extra === 'drops' ? DROPS : DROPS.slice(0, 3)).map((d, i) => {
                 const s = sc.extra === 'drops' ? 6.5 : 4.5;
                 return (
@@ -386,6 +400,73 @@ export function WeatherIllustration({ icon, night = false, size = 220, animated 
             : null}
         </Svg>
       </Animated.View>
+      {(sc.extra === 'drops' || sc.extra === 'drizzle') && animated ? (
+        <FallingDrops size={size} light={sc.extra === 'drizzle'} />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Gotas a cair por baixo da nuvem, em ciclo e desfasadas. Cada gota é uma View
+ * animada (transform e opacidade no thread nativo), por cima do SVG.
+ */
+function FallingDrops({ size, light }: { size: number; light: boolean }) {
+  const k = size / 200;
+  const drops = light ? DROPS.slice(0, 3) : DROPS;
+  const s = (light ? 4.5 : 6.5) * k;
+  const [anims] = useState(() => drops.map(() => new Animated.Value(0)));
+  useEffect(() => {
+    let cancelled = false;
+    const loops: Animated.CompositeAnimation[] = [];
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduce) => {
+        if (cancelled) return;
+        anims.forEach((a, i) => {
+          if (reduce) {
+            a.setValue(0.5);
+            return;
+          }
+          const loop = Animated.loop(
+            Animated.sequence([
+              Animated.delay(i * 170),
+              Animated.timing(a, { toValue: 1, duration: light ? 1300 : 850, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              Animated.timing(a, { toValue: 0, duration: 0, useNativeDriver: true }),
+              Animated.delay((drops.length - i) * 170),
+            ]),
+          );
+          loops.push(loop);
+          loop.start();
+        });
+      });
+    return () => {
+      cancelled = true;
+      loops.forEach((l) => l.stop());
+    };
+  }, [anims, drops.length, light]);
+
+  const w = s * 2.4;
+  const h = s * 3.2;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: size, height: (size * 160) / 200 }}>
+      {drops.map((d, i) => {
+        const a = anims[i];
+        const translateY = a.interpolate({ inputRange: [0, 1], outputRange: [-14 * k, 30 * k] });
+        const opacity = a.interpolate({ inputRange: [0, 0.15, 0.75, 1], outputRange: [0, 1, 1, 0] });
+        return (
+          <Animated.View
+            key={i}
+            style={{ position: 'absolute', left: d.x * k - w / 2, top: d.y * k - h * 0.6, width: w, height: h, opacity, transform: [{ translateY }] }}
+          >
+            <Svg width={w} height={h} viewBox={`${-1.2} ${-1.9} 2.4 3.2`}>
+              <Path d={dropPath(0, 0, 1)} fill={DROP[1]} />
+              <Path d={dropPath(0.12, 0.12, 0.7)} fill={DROP[2]} opacity={0.35} />
+              <Ellipse cx={-0.35} cy={-0.1} rx={0.22} ry={0.45} fill="#FFFFFF" opacity={0.75} />
+            </Svg>
+          </Animated.View>
+        );
+      })}
     </View>
   );
 }
