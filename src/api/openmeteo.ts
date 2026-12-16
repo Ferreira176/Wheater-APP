@@ -275,14 +275,19 @@ export function mergeHourlyExtras(ipma: HourlyForecast[], om: OpenMeteoData | nu
     );
     const mm = span.map((x) => x.precipMm).filter((x): x is number => x != null);
     const gusts = span.map((x) => x.windGust).filter((x): x is number => x != null);
+    const omProb = span.map((x) => x.precipProbability).filter((x): x is number => x != null);
+    const totalMm = mm.length ? mm.reduce((a, b) => a + b, 0) : null;
     return {
       ...h,
+      // O IPMA às vezes não tem probabilidade para uma hora (-99): usar a do Open-Meteo.
+      precipProbability: h.precipProbability ?? (omProb.length ? Math.max(...omProb) : null),
+      precipIntensity: h.precipIntensity ?? (totalMm !== null && totalMm > 0 ? (first.precipIntensity ?? null) : null),
       cloudCover: first.cloudCover ?? null,
       cloudLow: first.cloudLow ?? null,
       visibility: first.visibility ?? null,
       pressure: first.pressure ?? null,
       uvIndex: first.uvIndex ?? null,
-      precipMm: mm.length ? mm.reduce((a, b) => a + b, 0) : null,
+      precipMm: totalMm,
       // Rajada nunca abaixo do vento médio do IPMA.
       windGust: gusts.length ? Math.max(...gusts, h.windSpeed ?? 0) : null,
     };

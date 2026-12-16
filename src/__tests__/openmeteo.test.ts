@@ -103,6 +103,11 @@ describe('juntar ao IPMA', () => {
     expect(h).toMatchObject({ temperature: 11, windDirection: 'S', weatherType: 9 });
   });
 
+  test('sem probabilidade do IPMA (-99), usa a do Open-Meteo', () => {
+    const [h] = mergeHourlyExtras([{ ...base, precipProbability: null }], om);
+    expect(h.precipProbability).toBe(85);
+  });
+
   test('sem Open-Meteo fica tudo igual', () => {
     expect(mergeHourlyExtras([base], null)).toEqual([base]);
   });

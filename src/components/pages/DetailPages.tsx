@@ -74,59 +74,102 @@ export function TemperaturePage({ bundle, timeline, index }: PageProps) {
   );
 }
 
+/** Há chuva numa hora: mm previstos (se houver) ou probabilidade alta. */
+const wetHour = (h: { precipMm?: number | null; precipProbability: number | null }) =>
+  h.precipMm != null ? h.precipMm >= 0.1 : (h.precipProbability ?? 0) >= 50;
+
+/** Tipo de chuva pelo tipo de tempo do IPMA, ou pela intensidade. */
+function rainKind(type: number | null | undefined, intensity: number | null | undefined, wet: boolean): string {
+  if (!wet) return 'Sem chuva';
+  const info = weatherType(type);
+  if (info && (info.icon === 'rain' || info.icon === 'drizzle' || info.icon === 'storm' || info.icon === 'snow')) return info.short;
+  return rainIntensityName(intensity ?? 1) ?? 'Chuva';
+}
+
 export function RainPage({ bundle, timeline, index }: PageProps) {
   const theme = useTheme();
   const art = <Umbrella clay={theme.clay} size={210} />;
+  const hasMm = bundle.openMeteo;
   if (timeline.mode === 'semana') {
     const d = timeline.days[index];
-    const rainyDays = timeline.days.filter((x) => (x.precipProbability ?? 0) >= 50).length;
+    const rainyDays = timeline.days.filter((x) => (x.precipSum != null ? x.precipSum >= 1 : (x.precipProbability ?? 0) >= 50)).length;
+    const useMm = hasMm && timeline.days.some((x) => x.precipSum != null);
+    const maxMm = Math.max(1, ...timeline.days.map((x) => x.precipSum ?? 0));
     return (
       <DetailPage
         art={art}
         title="Chuva"
         rows={[
-          { label: 'Probabilidade', value: pct(d?.precipProbability) },
-          { label: 'Tempo', value: weatherType(d?.weatherType)?.short ?? '–' },
           ...(d?.precipSum != null ? [{ label: 'Quantidade', value: mm(d.precipSum) }] : []),
+          { label: 'Probabilidade', value: pct(d?.precipProbability) },
+          { label: 'Tipo', value: rainKind(d?.weatherType, null, (d?.precipSum ?? 0) >= 0.1 || (d?.precipProbability ?? 0) >= 50) },
           { label: 'Dias com chuva', value: `${rainyDays} de ${timeline.days.length}` },
         ]}
         chart={
+          useMm ? (
+            <LineChart
+              series={[{ values: timeline.days.map((x) => x.precipSum ?? null), bars: true, color: RAIN }]}
+              labels={timeline.labels}
+              selected={index}
+              min={0}
+              max={Math.ceil(maxMm)}
+              unit="mm"
+            />
+          ) : (
+            <LineChart
+              series={[{ values: timeline.days.map((x) => x.precipProbability), bars: true, color: RAIN }]}
+              labels={timeline.labels}
+              selected={index}
+              min={0}
+              max={100}
+              unit="%"
+            />
+          )
+        }
+      />
+    );
+  }
+  const h = timeline.hours[index];
+  const wetHours = timeline.hours.filter(wetHour).length;
+  const today = bundle.daily[0];
+  const todayMm = today?.precipSum ?? null;
+  const useMm = hasMm && timeline.hours.some((x) => x.precipMm != null);
+  const maxMm = Math.max(1, ...timeline.hours.map((x) => x.precipMm ?? 0));
+  const wet = h ? wetHour(h) : false;
+  const rows: Row[] = [
+    useMm
+      ? { label: index === 0 ? 'Próxima hora' : 'Nesta hora', value: mm(h?.precipMm) }
+      : { label: 'Probabilidade', value: pct(h?.precipProbability) },
+    ...(useMm ? [{ label: 'Probabilidade', value: pct(h?.precipProbability) }] : []),
+    { label: 'Tipo', value: rainKind(h?.weatherType, h?.precipIntensity, wet) },
+    { label: 'Horas de chuva', value: `${wetHours} h` },
+    { label: 'Hoje', value: todayMm != null ? `${mm(todayMm)} · ${pct(today?.precipProbability)}` : pct(today?.precipProbability) },
+  ];
+  return (
+    <DetailPage
+      art={art}
+      title="Chuva"
+      rows={rows}
+      chart={
+        useMm ? (
           <LineChart
-            series={[{ values: timeline.days.map((x) => x.precipProbability), bars: true, color: RAIN }]}
+            series={[{ values: timeline.hours.map((x) => x.precipMm ?? null), bars: true, color: RAIN }]}
+            labels={timeline.labels}
+            selected={index}
+            min={0}
+            max={Math.ceil(maxMm * 10) / 10}
+            unit="mm"
+          />
+        ) : (
+          <LineChart
+            series={[{ values: timeline.hours.map((x) => x.precipProbability), bars: true, color: RAIN }]}
             labels={timeline.labels}
             selected={index}
             min={0}
             max={100}
             unit="%"
           />
-        }
-      />
-    );
-  }
-  const h = timeline.hours[index];
-  const wetHours = timeline.hours.filter((x) => (x.precipProbability ?? 0) >= 50).length;
-  const prob = h?.precipProbability ?? null;
-  return (
-    <DetailPage
-      art={art}
-      title="Chuva"
-      rows={[
-        { label: 'Probabilidade', value: pct(prob) },
-        { label: 'Intensidade', value: (prob ?? 0) < 20 ? 'Sem chuva' : (rainIntensityName(h?.precipIntensity ?? null) ?? '–') },
-        ...(h?.precipMm != null ? [{ label: 'Quantidade', value: mm(h.precipMm) }] : []),
-        { label: 'Horas com chuva', value: `${wetHours} h` },
-        { label: 'Hoje', value: pct(bundle.daily[0]?.precipProbability) },
-        ...(bundle.daily[0]?.precipSum != null ? [{ label: 'Total hoje', value: mm(bundle.daily[0].precipSum) }] : []),
-      ]}
-      chart={
-        <LineChart
-          series={[{ values: timeline.hours.map((x) => x.precipProbability), bars: true, color: RAIN }]}
-          labels={timeline.labels}
-          selected={index}
-          min={0}
-          max={100}
-          unit="%"
-        />
+        )
       }
     />
   );

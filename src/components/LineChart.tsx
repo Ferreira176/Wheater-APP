@@ -130,8 +130,11 @@ export function LineChart({ series, labels, selected, min, max, height = 130, ze
 
   const first = series[0];
   const selValue = first?.values[selected] ?? null;
-  const ticks = [hi, Math.round((hi + lo) / 2), lo];
-  const fmt = (v: number) => `${v}${unit}`;
+  // Escalas pequenas (ex.: mm de chuva) precisam de casas decimais no meio.
+  const small = hi - lo < 10;
+  const mid = small ? Math.round(((hi + lo) / 2) * 10) / 10 : Math.round((hi + lo) / 2);
+  const ticks = [hi, mid, lo];
+  const fmt = (v: number) => `${String(v).replace('.', ',')}${unit}`;
 
   return (
     <View>
