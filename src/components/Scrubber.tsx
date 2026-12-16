@@ -1,30 +1,35 @@
 import { useRef, useState } from 'react';
-import { View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 
 import { useSettings } from '@/state/SettingsContext';
+import { FONTS } from '@/theme/fonts';
 
 const THUMB = 40;
+/** Largura do botão: mais largo que alto, para caber a hora ou o dia. */
+const THUMB_W = 60;
 
 interface Props {
   length: number;
   value: number;
   onChange: (index: number) => void;
+  /** Texto dentro do botão (ex.: "21h", "Agora", "Qui"). */
+  label?: (index: number) => string;
 }
 
 /**
  * Slider partilhado por todas as páginas: arrastar o botão escolhe a hora (ou o
  * dia, no modo semana) e todas as páginas acompanham.
  */
-export function Scrubber({ length, value, onChange }: Props) {
+export function Scrubber({ length, value, onChange, label }: Props) {
   const { theme, tick } = useSettings();
   const [width, setWidth] = useState(0);
   const touch = useRef({ x0: 0, page0: 0 });
   const last = useRef(value);
-  const track = Math.max(width - THUMB, 1);
+  const track = Math.max(width - THUMB_W, 1);
   const n = Math.max(length, 1);
 
   const pick = (x: number) => {
-    const i = Math.max(0, Math.min(n - 1, Math.round(((x - THUMB / 2) / track) * (n - 1))));
+    const i = Math.max(0, Math.min(n - 1, Math.round(((x - THUMB_W / 2) / track) * (n - 1))));
     if (i !== last.current) {
       last.current = i;
       tick();
@@ -63,7 +68,7 @@ export function Scrubber({ length, value, onChange }: Props) {
           height: 16,
           borderRadius: 8,
           backgroundColor: theme.surface,
-          marginHorizontal: THUMB / 2 - 8,
+          marginHorizontal: THUMB_W / 2 - 8,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-around',
@@ -78,9 +83,11 @@ export function Scrubber({ length, value, onChange }: Props) {
         style={{
           position: 'absolute',
           left: thumbX,
-          width: THUMB,
+          width: THUMB_W,
           height: THUMB,
           borderRadius: THUMB / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
           backgroundColor: theme.ink,
           borderWidth: 3,
           borderColor: theme.bg,
@@ -90,7 +97,13 @@ export function Scrubber({ length, value, onChange }: Props) {
           shadowOffset: { width: 0, height: 2 },
           elevation: 4,
         }}
-      />
+      >
+        {label ? (
+          <Text numberOfLines={1} style={{ fontFamily: FONTS.monoMedium, fontSize: 13, color: theme.bg, letterSpacing: -0.3 }}>
+            {label(value)}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }

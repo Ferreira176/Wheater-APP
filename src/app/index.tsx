@@ -21,7 +21,7 @@ import { WarningsPage } from '@/components/pages/WarningsPage';
 import type { PageProps } from '@/components/pages/shared';
 import { Scrubber } from '@/components/Scrubber';
 import { formatTime } from '@/domain/format';
-import { buildTimeline, type TimelineMode } from '@/domain/timeline';
+import { buildTimeline, weekdayShort, type TimelineMode } from '@/domain/timeline';
 import { useForecast } from '@/hooks/useForecast';
 import { useActiveLocation } from '@/state/LocationContext';
 import { useSettings } from '@/state/SettingsContext';
@@ -110,7 +110,20 @@ export default function Home() {
           </ScrollView>
 
           <View style={{ paddingHorizontal: 24, paddingTop: 4 }}>
-            {timeline.length > 1 ? <Scrubber length={timeline.length} value={index} onChange={setIndex} /> : null}
+            {timeline.length > 1 ? <Scrubber
+                length={timeline.length}
+                value={index}
+                onChange={setIndex}
+                label={(i) =>
+                  timeline.mode === 'semana'
+                    ? i === 0
+                      ? 'Hoje'
+                      : weekdayShort(timeline.days[i]?.date ?? '')
+                    : i === 0
+                      ? 'Agora'
+                      : `${String(timeline.hours[i]?.time.getHours() ?? 0).padStart(2, '0')}h`
+                }
+              /> : null}
             <ModeToggle mode={mode} onChange={setMode} disabled={data.hourly.length === 0} />
             <Footer stale={status === 'error'} updatedAt={data.current.time ?? data.updatedAt} bundle={data} />
           </View>
