@@ -365,7 +365,7 @@ export async function getCurrentObservation(
     getStations(),
     // O IPMA publica as leituras de hora a hora, com atraso variável: 10 min de cache
     // para apanhar a leitura nova pouco depois de sair.
-    load<RawObservationsResponse>('/open-data/observation/meteorology/stations/observations.json', 10 * 60 * 1000),
+    load<RawObservationsResponse>('/open-data/observation/meteorology/stations/observations.json', 5 * 60 * 1000),
   ]);
   return pickObservation(value, stations, latitude, longitude, now);
 }
@@ -441,9 +441,10 @@ export async function getForecastBundle(location: Location, now = new Date()): P
     forecastSource === 'openmeteo' ? null : om,
   ).filter((d) => d.date >= today);
 
-  // Temperatura "agora": a leitura da estação se tiver até 75 min; senão o valor
-  // atual do Open-Meteo (mais fresco); senão a estação mesmo atrasada; senão a previsão.
-  const FRESH_MS = 75 * 60 * 1000;
+  // Temperatura "agora": o IPMA tem prioridade. Usa-se a leitura da estação se tiver
+  // até 30 min; se for mais antiga (o IPMA publica com ~1 h de atraso), o valor atual
+  // do Open-Meteo, que é mais fresco; se o Open-Meteo falhar, a estação na mesma.
+  const FRESH_MS = 30 * 60 * 1000;
   const omNow = om?.current ?? null;
   let current: ForecastBundle['current'];
   if (observation && now.getTime() - observation.time.getTime() <= FRESH_MS) {
