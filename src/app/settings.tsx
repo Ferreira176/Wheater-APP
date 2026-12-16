@@ -8,6 +8,18 @@ import { THEME_ORDER, THEMES, type ThemeId } from '@/theme/themes';
 
 import { TopBar } from './places';
 
+const MORNING_TIMES: [number, number][] = [
+  [6, 0],
+  [6, 30],
+  [7, 0],
+  [7, 30],
+  [8, 0],
+  [8, 30],
+  [9, 0],
+  [9, 30],
+  [10, 0],
+];
+
 export default function SettingsScreen() {
   const { theme, settings, update, tick } = useSettings();
 
@@ -47,6 +59,46 @@ export default function SettingsScreen() {
           />
           <Divider />
           <ToggleRow title="Vibração" subtitle="Ao deslizar pelas horas e páginas." value={settings.haptics} onChange={(v) => update({ haptics: v })} />
+        </Card>
+
+        {section('NOTIFICAÇÕES')}
+        <Card>
+          <ToggleRow
+            title="Resumo da manhã"
+            subtitle="Todas as manhãs, como vai estar o tempo no teu lugar."
+            value={settings.morning.enabled}
+            onChange={(v) => update({ morning: { ...settings.morning, enabled: v } })}
+          />
+          {settings.morning.enabled ? (
+            <>
+              <Divider />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 14, gap: 8 }}>
+                {MORNING_TIMES.map(([h, m]) => {
+                  const selected = settings.morning.hour === h && settings.morning.minute === m;
+                  return (
+                    <Pressable
+                      key={`${h}:${m}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => (tick(), update({ morning: { enabled: true, hour: h, minute: m } }))}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        backgroundColor: selected ? theme.ink : 'transparent',
+                        borderWidth: 1,
+                        borderColor: selected ? theme.ink : theme.line,
+                      }}
+                    >
+                      <Text style={{ fontFamily: FONTS.mono, fontSize: 14, color: selected ? theme.bg : theme.ink }}>
+                        {`${h}:${String(m).padStart(2, '0')}`}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </>
+          ) : null}
         </Card>
 
         {section('SOBRE')}

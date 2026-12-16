@@ -237,12 +237,17 @@ export function phraseForNow(bundle: ForecastBundle, now: Date): string | null {
 }
 
 /** Frase para um dia da previsão (0 = hoje). */
-export function phraseForDay(bundle: ForecastBundle, index: number, now = new Date()): string | null {
+export function phraseForDay(
+  bundle: ForecastBundle,
+  index: number,
+  now = new Date(),
+  options: { when?: string; allHours?: boolean } = {},
+): string | null {
   const day = bundle.daily[index];
   if (!day) return null;
-  const when = index === 0 ? 'Hoje' : index === 1 ? 'Amanhã' : capitalize(weekday(day.date));
+  const when = options.when ?? (index === 0 ? 'Hoje' : index === 1 ? 'Amanhã' : capitalize(weekday(day.date)));
   const hours =
-    index === 0
+    index === 0 && !options.allHours
       ? bundle.hourly.filter((h) => localIsoDate(h.time) === day.date && h.time.getTime() >= now.getTime() - 3_600_000)
       : bundle.hourlyAll.filter((h) => localIsoDate(h.time) === day.date);
   const warnings = bundle.warnings.filter((w) => localIsoDate(w.start) <= day.date && localIsoDate(w.end) >= day.date);

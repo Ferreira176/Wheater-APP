@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useColorScheme } from 'react-native';
 
 import { THEMES, type Theme, type ThemeId } from '@/theme/themes';
+import { rescheduleMorning } from '@/notifications/morning';
 import { updateWidgets } from '@/widget/sync';
 
 /** Definições da app, guardadas no telemóvel. */
@@ -12,9 +13,18 @@ export interface Settings {
   theme: ThemeId | 'auto';
   minimal: boolean;
   haptics: boolean;
+  /** Notificação da manhã com o resumo do dia. */
+  morning: MorningSettings;
 }
 
-const DEFAULTS: Settings = { theme: 'auto', minimal: false, haptics: true };
+export interface MorningSettings {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+}
+
+export const DEFAULT_MORNING: MorningSettings = { enabled: true, hour: 7, minute: 30 };
+const DEFAULTS: Settings = { theme: 'auto', minimal: false, haptics: true, morning: DEFAULT_MORNING };
 export const SETTINGS_KEY = 'wheater:settings:v1';
 const KEY = SETTINGS_KEY;
 
@@ -49,6 +59,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           AsyncStorage.setItem(KEY, JSON.stringify(next))
             // O tema dos widgets segue o da app.
             .then(() => (patch.theme !== undefined ? updateWidgets() : undefined))
+            // Hora ou ligado/desligado mudou: reagendar a notificação da manhã.
+            .then(() => (patch.morning !== undefined ? rescheduleMorning({ ask: 'always' }) : undefined))
             .catch(() => {});
           return next;
         }),

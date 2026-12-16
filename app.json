@@ -98,6 +98,14 @@
             }
           ]
         }
+      ],
+      "expo-background-task",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#F0AE1E"
+        }
       ]
     ],
     "experiments": {

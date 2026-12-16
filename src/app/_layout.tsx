@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
+import { registerMorningTask } from '@/notifications/morning';
 import { LocationProvider } from '@/state/LocationContext';
 import { SettingsProvider, useTheme } from '@/state/SettingsContext';
 import { appFonts } from '@/theme/fonts';
@@ -17,6 +18,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
+
+  useEffect(() => {
+    registerMorningTask();
+  }, []);
 
   // Se as fontes falharem, seguimos com as do sistema em vez de bloquear a app.
   if (!fontsLoaded && !fontError) return null;

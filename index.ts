@@ -16,6 +16,12 @@ if (Platform.OS === 'android' && Constants.executionEnvironment !== ExecutionEnv
   registerWidgetTaskHandler(widgetTaskHandler);
 }
 
+// Tarefa em segundo plano do resumo da manhã (tem de ser definida no arranque).
+if (Platform.OS !== 'web') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('./src/notifications/morning');
+}
+
 // Depois de registar os widgets (require para manter esta ordem).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 require('expo-router/entry');

@@ -4,6 +4,8 @@
 
 import { FlexWidget, TextWidget, type WidgetTaskHandlerProps } from 'react-native-android-widget';
 
+import { rescheduleMorning } from '@/notifications/morning';
+
 import { loadWidgetData, widgetLocation, widgetTheme } from './data';
 import { renderWidget } from './render';
 
@@ -37,7 +39,9 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       const [{ location, gps }, theme] = await Promise.all([widgetLocation(), widgetTheme()]);
       props.renderWidget(renderWidget(name, { bundle: null, location, gps, theme, loading: true }));
     }
-    props.renderWidget(renderWidget(name, await full));
+    const data = await full;
+    props.renderWidget(renderWidget(name, data));
+    if (data.bundle) await rescheduleMorning({ bundle: data.bundle });
   } catch (error) {
     props.renderWidget(<ErrorWidget message={String((error as Error)?.message ?? error).slice(0, 160)} />);
   }

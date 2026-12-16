@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { getForecastBundle, type ForecastBundle, type Location } from '@/api/ipma';
+import { rescheduleMorning } from '@/notifications/morning';
 import { updateWidgets } from '@/widget/sync';
 
 const REFRESH_MS = 10 * 60 * 1000;
@@ -32,7 +33,11 @@ export function useForecast(location: Location, options: { syncWidgets?: boolean
       if (id === requestId.current) {
         setState({ status: 'ready', data, error: null });
         // Os widgets mostram o mesmo lugar que a app: atualizá-los com estes dados.
-        if (syncWidgets) updateWidgets().catch(() => {});
+        if (syncWidgets) {
+          updateWidgets().catch(() => {});
+          // E reagendar o resumo da manhã com esta previsão.
+          rescheduleMorning({ bundle: data, ask: 'once' }).catch(() => {});
+        }
       }
     } catch (error) {
       if (id !== requestId.current) return;
