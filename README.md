@@ -7,7 +7,7 @@
 **O tempo em Portugal, simples e bonito.**
 Previsão hora a hora e para 7 dias, avisos do IPMA, widgets e um resumo todas as manhãs.
 
-[![Descarregar APK](https://img.shields.io/badge/Descarregar-APK%20para%20Android-F0AE1E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Ferreira176/Wheater-APP/releases/latest/download/AlphaWeather.apk)
+[![Descarregar APK](https://img.shields.io/badge/Descarregar-APK%20para%20Android-F0AE1E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Ferreira176/Wheater-APP/releases/latest)
 
 [Todas as versões](https://github.com/Ferreira176/Wheater-APP/releases) · Dados: [IPMA](https://www.ipma.pt) e [Open-Meteo](https://open-meteo.com)
 
@@ -37,7 +37,7 @@ Seguem o lugar e o tema da app e atualizam-se sozinhos.
 
 ## Instalar no Android
 
-1. No telemóvel, abre o link **[Descarregar APK](https://github.com/Ferreira176/Wheater-APP/releases/latest/download/AlphaWeather.apk)**.
+1. No telemóvel, abre a **[última versão](https://github.com/Ferreira176/Wheater-APP/releases/latest)** e toca no ficheiro `.apk` em *Assets*.
 2. Abre o ficheiro descarregado. O Android pede para autorizar a instalação a partir do browser: aceita.
 3. Abre a AlphaWeather e permite a localização e as notificações.
 4. Para os widgets: toque longo no ecrã inicial → **Widgets** → **AlphaWeather**.
