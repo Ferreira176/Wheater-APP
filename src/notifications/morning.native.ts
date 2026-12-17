@@ -56,18 +56,41 @@ async function ensurePermission(ask: Ask): Promise<boolean> {
   return (await Notifications.requestPermissionsAsync()).granted;
 }
 
+/** Identificador fixo: agendar outra vez substitui a anterior em vez de juntar outra. */
+const NOTIFICATION_ID = 'alphaweather-morning-summary';
+
+/** Remove todas as notificações da manhã agendadas (incluindo as antigas, com ids aleatórios). */
+async function cancelAllMorning() {
+  const old = await AsyncStorage.getItem(ID_KEY);
+  if (old) await Notifications.cancelScheduledNotificationAsync(old).catch(() => {});
+  await AsyncStorage.removeItem(ID_KEY);
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  await Promise.all(
+    scheduled
+      .filter((n) => n.identifier === NOTIFICATION_ID || (n.content.data as { kind?: string } | null)?.kind === 'morning' || n.content.title?.includes(' hoje: '))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
+  );
+}
+
+// A app e cada widget podem pedir para reagendar ao mesmo tempo: corre um de cada vez.
+let queue: Promise<void> = Promise.resolve();
+
 /**
  * Cancela a notificação anterior e agenda a próxima com a previsão mais recente.
  * `ask`: se pode mostrar o pedido de autorização (só com a app aberta).
  */
-export async function rescheduleMorning(options: { ask?: Ask; bundle?: ForecastBundle } = {}): Promise<void> {
-  try {
-    const previous = await AsyncStorage.getItem(ID_KEY);
-    if (previous) await Notifications.cancelScheduledNotificationAsync(previous).catch(() => {});
-    await AsyncStorage.removeItem(ID_KEY);
+export function rescheduleMorning(options: { ask?: Ask; bundle?: ForecastBundle } = {}): Promise<void> {
+  queue = queue.then(() => doReschedule(options));
+  return queue;
+}
 
+async function doReschedule(options: { ask?: Ask; bundle?: ForecastBundle }): Promise<void> {
+  try {
     const settings = await morningSettings();
-    if (!settings.enabled) return;
+    if (!settings.enabled) {
+      await cancelAllMorning();
+      return;
+    }
     if (!(await ensurePermission(options.ask ?? 'never'))) return;
 
     const { location } = await widgetLocation();
@@ -77,13 +100,14 @@ export async function rescheduleMorning(options: { ask?: Ask; bundle?: ForecastB
     const content = buildMorningContent(bundle, localIsoDate(at));
     if (!content) return;
 
-    const id = await Notifications.scheduleNotificationAsync({
-      content: { title: content.title, body: content.body, color: '#F0AE1E' },
+    await cancelAllMorning();
+    await Notifications.scheduleNotificationAsync({
+      identifier: NOTIFICATION_ID,
+      content: { title: content.title, body: content.body, color: '#F0AE1E', data: { kind: 'morning' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     });
-    await AsyncStorage.setItem(ID_KEY, id);
   } catch {
-    // Sem rede ou sem previsão: fica a notificação anterior cancelada e tenta-se na próxima vez.
+    // Sem rede ou sem previsão: fica a notificação que já estava agendada e tenta-se na próxima vez.
   }
 }
 
