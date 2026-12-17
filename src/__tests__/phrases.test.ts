@@ -107,3 +107,37 @@ describe('chuva só à noite', () => {
     expect(text).toMatch(/noite|seco/);
   });
 });
+
+describe('hora da chuva nas frases', () => {
+  const mk = (h: number, p: number, day = 17) => ({
+    time: new Date(2026, 11, day, h),
+    periodHours: 1 as const,
+    temperature: 14,
+    feelsLike: 14,
+    precipProbability: p,
+    precipIntensity: null,
+    weatherType: p >= 50 ? 9 : 3,
+    windSpeed: 10,
+    windDirection: 'N',
+    humidity: 80,
+  });
+  const day = { date: '2026-12-17', min: 10, max: 16, precipProbability: 80, weatherType: 9, windClass: 1, windDirection: 'N', uvIndex: 1 };
+
+  test('hoje: diz a hora em que começa', () => {
+    const hours = [9, 10, 11, 12, 13, 14, 15].map((h) => mk(h, h >= 14 ? 80 : 5));
+    expect(buildPhrase({ day, hours, warnings: [], when: 'Hoje', seed: 3 })).toMatch(/14h/);
+  });
+
+  test('a chover agora: diz que está a chover e até quando', () => {
+    const hours = [14, 15, 16, 17, 18].map((h) => mk(h, h <= 16 ? 90 : 10));
+    const text = buildPhrase({ day, hours, warnings: [], when: 'Hoje', seed: 1 })!;
+    expect(text).toMatch(/agora|Está a chover/);
+    expect(text).toMatch(/17h/);
+  });
+
+  test('amanhã: também diz a hora', () => {
+    const hours = [6, 7, 8, 9, 10, 11].map((h) => mk(h, h >= 9 ? 85 : 5, 18));
+    const text = buildPhrase({ day: { ...day, date: '2026-12-18' }, hours, warnings: [], when: 'Amanhã', seed: 2 })!;
+    expect(text).toMatch(/09h/);
+  });
+});

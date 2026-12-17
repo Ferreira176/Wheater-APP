@@ -34,7 +34,11 @@ interface Candidate {
   texts: string[];
 }
 
-const WARNING_LEVEL = { yellow: 'amarelo', orange: 'laranja', red: 'vermelho' } as const;
+const WARNING_LEVEL = {
+  yellow: 'amarelo',
+  orange: 'laranja',
+  red: 'vermelho',
+} as const;
 
 function hash(s: string): number {
   let h = 0;
@@ -51,9 +55,7 @@ export function candidates(input: PhraseInput): Candidate[] {
   const max = day.max;
   const min = day.min;
   // Com previsão hora a hora, conta só o que ela diz (a % do dia inteiro inclui a noite).
-  const rain = hours.length
-    ? Math.max(0, ...hours.map((h) => h.precipProbability ?? 0))
-    : (day.precipProbability ?? 0);
+  const rain = hours.length ? Math.max(0, ...hours.map((h) => h.precipProbability ?? 0)) : (day.precipProbability ?? 0);
   const rainHour = hours.find((h) => (h.precipProbability ?? 0) >= 50);
   // Chuva que só começa à noite (20h ou mais tarde): não é preciso guarda-chuva durante o dia.
   const lateRain = !!rainHour && rainHour.time.getHours() >= 20;
@@ -72,47 +74,77 @@ export function candidates(input: PhraseInput): Candidate[] {
     });
   }
 
+  // Hora em que começa (texto "15h"); "agora" se já está a chover na primeira hora.
+  const startOf = (h: HourlyForecast | undefined) =>
+    h ? (hours[0] === h && isToday ? 'agora' : `${String(h.time.getHours()).padStart(2, '0')}h`) : null;
+  // "a partir das 15h" / "amanhã a partir das 9h"
+  const fromText = (t: string) => (isToday ? `a partir das ${t}` : `${w} a partir das ${t}`);
+
   if (hasStorm) {
+    const t = startOf(hours.find((h) => weatherType(h.weatherType)?.icon === 'storm'));
     out.push({
       key: 'trovoada',
       priority: 90,
-      texts: ['Vem aí trovoada. Se puderes, fica por casa.', 'Trovoada à vista: leva guarda-chuva e evita zonas abertas.'],
+      texts:
+        t === 'agora'
+          ? ['Há trovoada por perto. Se puderes, fica por casa.', 'Trovoada agora: guarda-chuva e longe de zonas abertas.']
+          : t
+            ? [
+                `Trovoada ${fromText(t)}. Se puderes, fica por casa.`,
+                `Vem aí trovoada por volta das ${t}: leva guarda-chuva e evita zonas abertas.`,
+              ]
+            : ['Vem aí trovoada. Se puderes, fica por casa.', 'Trovoada à vista: leva guarda-chuva e evita zonas abertas.'],
     });
-  } else if (rain >= 50 && lateRain) {
-    const h = String(rainHour!.time.getHours()).padStart(2, '0');
+  } else if (rain >= 50 && lateRain && isToday) {
+    const t = startOf(rainHour)!;
     out.push({
       key: 'chuva-noite',
       priority: 50,
       texts: [
-        `Durante o dia fica seco. A chuva só chega por volta das ${h}h.`,
-        `Chuva só à noite, a partir das ${h}h. Se voltares tarde, leva guarda-chuva.`,
+        `Durante o dia fica seco. A chuva só chega por volta das ${t}.`,
+        `Chuva só à noite, a partir das ${t}. Se voltares tarde, leva guarda-chuva.`,
       ],
     });
-  } else if (rain >= 60) {
-    const h = rainHour && isToday ? String(rainHour.time.getHours()).padStart(2, '0') : null;
+  } else if (rain >= 50) {
+    const t = startOf(rainHour);
+    const end = rainHour ? hours.slice(hours.indexOf(rainHour)).find((h) => (h.precipProbability ?? 0) < 30) : undefined;
+    const until = end ? ` até às ${String(end.time.getHours()).padStart(2, '0')}h` : '';
     out.push({
       key: 'chuva',
       priority: 85,
-      texts: h
-        ? [
-            `Leva guarda-chuva, vai chover a partir das ${h}h.`,
-            `Chuva a caminho por volta das ${h}h. Guarda-chuva na mala.`,
-            `Às ${h}h começa a chover. Não saias sem guarda-chuva.`,
-          ]
-        : [
-            `Leva guarda-chuva, ${w} vai chover.`,
-            `${when} é dia de chuva. Guarda-chuva à porta.`,
-            `${when} a chuva vai marcar o dia. Não te esqueças do guarda-chuva.`,
-          ],
+      texts:
+        t === 'agora'
+          ? [
+              `Está a chover${until ? `, e continua${until}` : ''}. Leva guarda-chuva.`,
+              `Chuva agora${until}. Não saias sem guarda-chuva.`,
+            ]
+          : t
+            ? [
+                `Leva guarda-chuva, vai chover ${fromText(t)}.`,
+                `Chuva a caminho por volta das ${t}. Guarda-chuva na mala.`,
+                `${isToday ? 'Às' : `${when} às`} ${t} começa a chover. Não saias sem guarda-chuva.`,
+              ]
+            : [
+                `Leva guarda-chuva, ${w} vai chover.`,
+                `${when} é dia de chuva. Guarda-chuva à porta.`,
+                `${when} a chuva vai marcar o dia. Não te esqueças do guarda-chuva.`,
+              ],
     });
   } else if (rain >= 30) {
+    const t = startOf(hours.find((h) => (h.precipProbability ?? 0) >= 30));
     out.push({
       key: 'aguaceiro',
       priority: 60,
-      texts: [
-        'Pode cair um aguaceiro. Um guarda-chuva pequeno não pesa.',
-        `${when} pode chover um pouco. Leva guarda-chuva por precaução.`,
-      ],
+      texts:
+        t && t !== 'agora'
+          ? [
+              `Pode cair um aguaceiro por volta das ${t}. Um guarda-chuva pequeno não pesa.`,
+              `${when} pode chover um pouco ${fromText(t).replace(`${w} `, '')}. Leva guarda-chuva por precaução.`,
+            ]
+          : [
+              'Pode cair um aguaceiro. Um guarda-chuva pequeno não pesa.',
+              `${when} pode chover um pouco. Leva guarda-chuva por precaução.`,
+            ],
     });
   }
 
@@ -120,7 +152,11 @@ export function candidates(input: PhraseInput): Candidate[] {
     out.push({
       key: 'frio',
       priority: 78,
-      texts: [`Leva casaco, ${w} vai estar frio.`, 'Frio a sério. Casaco quente, cachecol e luvas.', `${when} o frio não perdoa. Agasalha-te bem.`],
+      texts: [
+        `Leva casaco, ${w} vai estar frio.`,
+        'Frio a sério. Casaco quente, cachecol e luvas.',
+        `${when} o frio não perdoa. Agasalha-te bem.`,
+      ],
     });
   } else if (min !== null && min <= 3) {
     out.push({
@@ -134,7 +170,10 @@ export function candidates(input: PhraseInput): Candidate[] {
     out.push({
       key: 'calor-forte',
       priority: 80,
-      texts: ['Calor a sério. Bebe muita água e foge do sol do meio-dia.', `${when} vai estar muito calor. Sombra e água por perto.`],
+      texts: [
+        'Calor a sério. Bebe muita água e foge do sol do meio-dia.',
+        `${when} vai estar muito calor. Sombra e água por perto.`,
+      ],
     });
   } else if (max !== null && max >= 26) {
     out.push({
@@ -168,7 +207,11 @@ export function candidates(input: PhraseInput): Candidate[] {
         texts: [`Leva casaco, ${w} vai estar mais frio do que hoje.`, `${when} arrefece ${-delta} graus. Casaco no cabide.`],
       });
     else if (delta >= 3)
-      out.push({ key: 'mais-quente', priority: 50, texts: [`${when} vai estar mais quente do que hoje.`] });
+      out.push({
+        key: 'mais-quente',
+        priority: 50,
+        texts: [`${when} vai estar mais quente do que hoje.`],
+      });
   }
 
   if (wind >= 40 || (day.windClass ?? 0) >= 3) {
@@ -179,10 +222,18 @@ export function candidates(input: PhraseInput): Candidate[] {
     });
   }
   if (icon === 'fog') {
-    out.push({ key: 'nevoeiro', priority: 60, texts: ['Nevoeiro pela manhã, cuidado na estrada.', 'Dia de nevoeiro. Luzes acesas ao volante.'] });
+    out.push({
+      key: 'nevoeiro',
+      priority: 60,
+      texts: ['Nevoeiro pela manhã, cuidado na estrada.', 'Dia de nevoeiro. Luzes acesas ao volante.'],
+    });
   }
   if (icon === 'frost') {
-    out.push({ key: 'geada', priority: 62, texts: ['Pode haver geada. Atenção ao gelo nos carros e na estrada.'] });
+    out.push({
+      key: 'geada',
+      priority: 62,
+      texts: ['Pode haver geada. Atenção ao gelo nos carros e na estrada.'],
+    });
   }
   if (max !== null && min !== null && max - min >= 10) {
     out.push({
@@ -192,7 +243,11 @@ export function candidates(input: PhraseInput): Candidate[] {
     });
   }
   if ((day.uvIndex ?? 0) >= 6) {
-    out.push({ key: 'uv', priority: 40, texts: ['Sol forte, não te esqueças do protetor.'] });
+    out.push({
+      key: 'uv',
+      priority: 40,
+      texts: ['Sol forte, não te esqueças do protetor.'],
+    });
   }
 
   // Frase de base, pela temperatura e pelo céu
@@ -202,15 +257,27 @@ export function candidates(input: PhraseInput): Candidate[] {
       out.push({
         key: 'fresco',
         priority: 30,
-        texts: [`${when} vai estar fresco, leva um casaco.`, 'Fresquinho. Um casaco dá jeito.', `Dia fresco, não saias sem casaco.`],
+        texts: [
+          `${when} vai estar fresco, leva um casaco.`,
+          'Fresquinho. Um casaco dá jeito.',
+          `Dia fresco, não saias sem casaco.`,
+        ],
       });
     else if (max < 20)
       out.push({
         key: 'ameno',
         priority: 30,
         texts: sunny
-          ? ['Dia ameno e com sol, bom para passear.', 'Céu limpo e temperatura agradável. Aproveita.', 'Sol e temperatura amena. Uma camisola chega.']
-          : ['Dia ameno e cinzento. Uma camisola chega.', 'Temperatura amena, sem grandes surpresas.', `${when} nem frio nem calor. Uma camisola resolve.`],
+          ? [
+              'Dia ameno e com sol, bom para passear.',
+              'Céu limpo e temperatura agradável. Aproveita.',
+              'Sol e temperatura amena. Uma camisola chega.',
+            ]
+          : [
+              'Dia ameno e cinzento. Uma camisola chega.',
+              'Temperatura amena, sem grandes surpresas.',
+              `${when} nem frio nem calor. Uma camisola resolve.`,
+            ],
       });
     else
       out.push({
@@ -264,7 +331,8 @@ export function phraseForDay(
   const hours =
     index === 0 && !options.allHours
       ? bundle.hourly.filter((h) => localIsoDate(h.time) === day.date && h.time.getTime() >= now.getTime() - 3_600_000)
-      : bundle.hourlyAll.filter((h) => localIsoDate(h.time) === day.date);
+      : // Outros dias (e o resumo da manhã): a partir das 6h, que a madrugada não conta.
+        bundle.hourlyAll.filter((h) => localIsoDate(h.time) === day.date && h.time.getHours() >= 6);
   const warnings = bundle.warnings.filter((w) => localIsoDate(w.start) <= day.date && localIsoDate(w.end) >= day.date);
   return buildPhrase({
     day,
