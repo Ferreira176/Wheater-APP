@@ -95,7 +95,7 @@ e sempre que abres a app. Com o GPS, usam o último concelho encontrado pela app
 
 1. Aumenta `version` e `android.versionCode` no `app.json`.
 2. Gera o APK: `eas.cmd build -p android --profile preview`.
-3. Em **Releases → Draft a new release**, cria uma tag (ex.: `v1.3.0`) e anexa o APK com o nome **`AlphaWeather.apk`**
+3. Em **Releases → Draft a new release**, cria uma tag (ex.: `v1.2.1`) e anexa o APK com o nome **`AlphaWeather.apk`**
    (é esse nome que o botão de download do README procura).
 
 ## Créditos
