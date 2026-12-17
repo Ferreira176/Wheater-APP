@@ -50,8 +50,13 @@ export function candidates(input: PhraseInput): Candidate[] {
   const icon = weatherType(day.weatherType)?.icon;
   const max = day.max;
   const min = day.min;
-  const rain = Math.max(day.precipProbability ?? 0, ...hours.map((h) => h.precipProbability ?? 0));
-  const rainHour = hours.find((h) => (h.precipProbability ?? 0) >= 60);
+  // Com previsão hora a hora, conta só o que ela diz (a % do dia inteiro inclui a noite).
+  const rain = hours.length
+    ? Math.max(0, ...hours.map((h) => h.precipProbability ?? 0))
+    : (day.precipProbability ?? 0);
+  const rainHour = hours.find((h) => (h.precipProbability ?? 0) >= 50);
+  // Chuva que só começa à noite (20h ou mais tarde): não é preciso guarda-chuva durante o dia.
+  const lateRain = !!rainHour && rainHour.time.getHours() >= 20;
   const wind = Math.max(0, ...hours.map((h) => h.windSpeed ?? 0));
   const hasStorm = icon === 'storm' || hours.some((h) => weatherType(h.weatherType)?.icon === 'storm');
 
@@ -72,6 +77,16 @@ export function candidates(input: PhraseInput): Candidate[] {
       key: 'trovoada',
       priority: 90,
       texts: ['Vem aí trovoada. Se puderes, fica por casa.', 'Trovoada à vista: leva guarda-chuva e evita zonas abertas.'],
+    });
+  } else if (rain >= 50 && lateRain) {
+    const h = String(rainHour!.time.getHours()).padStart(2, '0');
+    out.push({
+      key: 'chuva-noite',
+      priority: 50,
+      texts: [
+        `Durante o dia fica seco. A chuva só chega por volta das ${h}h.`,
+        `Chuva só à noite, a partir das ${h}h. Se voltares tarde, leva guarda-chuva.`,
+      ],
     });
   } else if (rain >= 60) {
     const h = rainHour && isToday ? String(rainHour.time.getHours()).padStart(2, '0') : null;

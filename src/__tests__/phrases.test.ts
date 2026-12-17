@@ -79,3 +79,31 @@ describe('frases', () => {
     expect(p.startsWith('Aviso laranja de vento') || p.startsWith('Há aviso laranja de vento')).toBe(true);
   });
 });
+
+describe('chuva só à noite', () => {
+  test('não manda levar guarda-chuva de manhã se só chove a partir das 23h', () => {
+    const hour = (h: number, p: number) => ({
+      time: new Date(2026, 11, 17, h),
+      periodHours: 1 as const,
+      temperature: 14,
+      feelsLike: 14,
+      precipProbability: p,
+      precipIntensity: null,
+      weatherType: p >= 50 ? 9 : 3,
+      windSpeed: 10,
+      windDirection: 'N',
+      humidity: 80,
+    });
+    const hours = [8, 10, 12, 14, 16, 18, 20, 22].map((h) => hour(h, 5)).concat([hour(23, 90)]);
+    const text = buildPhrase({
+      day: { date: '2026-12-17', min: 10, max: 16, precipProbability: 90, weatherType: 9, windClass: 1, windDirection: 'N', uvIndex: 1 },
+      hours,
+      warnings: [],
+      when: 'Hoje',
+      seed: 1,
+    })!;
+    expect(text).toMatch(/23h/);
+    expect(text).not.toMatch(/^Leva guarda-chuva, hoje/);
+    expect(text).toMatch(/noite|seco/);
+  });
+});
