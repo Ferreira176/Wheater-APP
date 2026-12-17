@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Ellipse, Rect } from 'react-native-svg';
@@ -7,6 +8,8 @@ import { FONTS } from '@/theme/fonts';
 import { THEME_ORDER, THEMES, type ThemeId } from '@/theme/themes';
 
 import { TopBar } from './places';
+
+const APP_VERSION = Constants.expoConfig?.version ?? '?';
 
 const MORNING_TIMES: [number, number][] = [
   [6, 0],
@@ -112,7 +115,9 @@ export default function SettingsScreen() {
           />
           <Divider />
           <View style={{ padding: 18 }}>
-            <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>AlphaWeather</Text>
+            <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>
+              AlphaWeather <Text style={{ fontFamily: FONTS.mono, fontSize: 13, color: theme.muted }}>v{APP_VERSION}</Text>
+            </Text>
             <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: theme.muted, marginTop: 2 }}>
               Previsão do IPMA, com complementos do Open-Meteo, atualizada de 30 em 30 minutos.
             </Text>
