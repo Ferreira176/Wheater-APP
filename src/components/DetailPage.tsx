@@ -32,18 +32,14 @@ export function DetailPage({ art, title, rows, chart }: { art: ReactNode; title:
                 marginBottom: 4,
               }}
             >
-              <Text style={{ fontFamily: FONTS.monoMedium, fontSize: 13, letterSpacing: 1.5, color: theme.onInk }}>
-                {r.label.toUpperCase()}
-              </Text>
+              <Text style={{ fontFamily: FONTS.semibold, fontSize: 15, color: theme.onInk }}>{r.label}</Text>
               <Text style={{ fontFamily: FONTS.monoMedium, fontSize: 17, color: theme.onInk }}>{r.value}</Text>
             </View>
           ) : (
             <View key={r.label} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10 }}>
-              <Text style={{ fontFamily: FONTS.mono, fontSize: 13, letterSpacing: 1.5, color: theme.ink }}>
-                {r.label.toUpperCase()}
-              </Text>
+              <Text style={{ fontFamily: FONTS.medium, fontSize: 15, color: theme.muted }}>{r.label}</Text>
               <View style={{ flex: 1, height: 1, backgroundColor: theme.line, marginHorizontal: 12 }} />
-              <Text style={{ fontFamily: FONTS.mono, fontSize: 15, color: theme.ink }}>{r.value}</Text>
+              <Text style={{ fontFamily: FONTS.semibold, fontSize: 15, color: theme.ink }}>{r.value}</Text>
             </View>
           ),
         )}

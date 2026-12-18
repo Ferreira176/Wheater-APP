@@ -68,7 +68,10 @@ export function NowPage({ bundle, timeline, index, now, openPage }: PageProps) {
       : { text: 'Tempo seco nas próximas 24 h', dot: theme.accent };
   }
 
-  const phrase = week ? phraseForDay(bundle, index, now) : phraseForNow(bundle, now);
+  // Os avisos já aparecem no chip por cima: a frase fala do resto.
+  const phrase = week
+    ? phraseForDay(bundle, index, now, { noWarnings: true })
+    : phraseForNow(bundle, now, { noWarnings: true });
 
   return (
     <View style={{ alignItems: 'center', paddingHorizontal: 24 }}>
@@ -127,9 +130,10 @@ export function NowPage({ bundle, timeline, index, now, openPage }: PageProps) {
           ) : null}
           {phrase ? (
             <Text
-              style={{ fontFamily: FONTS.medium, fontSize: 19, lineHeight: 27, color: theme.ink, textAlign: 'center', marginTop: 16 }}
+              numberOfLines={2}
+              style={{ fontFamily: FONTS.medium, fontSize: 18, lineHeight: 25, color: theme.ink, textAlign: 'center', marginTop: 16, maxWidth: 320 }}
             >
-              “{phrase}”
+              {phrase}
             </Text>
           ) : null}
         </>

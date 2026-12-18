@@ -300,7 +300,7 @@ export function buildPhrase(input: PhraseInput): string | null {
   const second = list.slice(1).find((c) => c.priority >= 45);
   if (second) {
     const text = pick(second);
-    if (first.length + text.length <= 110) return `${first} ${text}`;
+    if (first.length + text.length <= 84) return `${first} ${text}`;
   }
   return first;
 }
@@ -312,10 +312,10 @@ function seedFor(bundle: ForecastBundle, date: string): number {
 }
 
 /** Frase para o ecrã "Agora": fala de hoje, ou de amanhã depois das 20h. */
-export function phraseForNow(bundle: ForecastBundle, now: Date): string | null {
+export function phraseForNow(bundle: ForecastBundle, now: Date, options: { noWarnings?: boolean } = {}): string | null {
   const useTomorrow = now.getHours() >= 20 && bundle.daily.length > 1;
   const i = useTomorrow ? 1 : 0;
-  return phraseForDay(bundle, i, now);
+  return phraseForDay(bundle, i, now, options);
 }
 
 /** Frase para um dia da previsão (0 = hoje). */
@@ -323,7 +323,7 @@ export function phraseForDay(
   bundle: ForecastBundle,
   index: number,
   now = new Date(),
-  options: { when?: string; allHours?: boolean } = {},
+  options: { when?: string; allHours?: boolean; noWarnings?: boolean } = {},
 ): string | null {
   const day = bundle.daily[index];
   if (!day) return null;
@@ -333,7 +333,9 @@ export function phraseForDay(
       ? bundle.hourly.filter((h) => localIsoDate(h.time) === day.date && h.time.getTime() >= now.getTime() - 3_600_000)
       : // Outros dias (e o resumo da manhã): a partir das 6h, que a madrugada não conta.
         bundle.hourlyAll.filter((h) => localIsoDate(h.time) === day.date && h.time.getHours() >= 6);
-  const warnings = bundle.warnings.filter((w) => localIsoDate(w.start) <= day.date && localIsoDate(w.end) >= day.date);
+  const warnings = options.noWarnings
+    ? []
+    : bundle.warnings.filter((w) => localIsoDate(w.start) <= day.date && localIsoDate(w.end) >= day.date);
   return buildPhrase({
     day,
     prev: bundle.daily[index - 1],

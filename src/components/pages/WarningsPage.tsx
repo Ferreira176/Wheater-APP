@@ -50,8 +50,8 @@ export function WarningsPage({ bundle, timeline, index, now }: PageProps) {
           marginTop: 8,
         }}
       >
-        <Text style={{ fontFamily: FONTS.monoMedium, fontSize: 13, letterSpacing: 1.5, color: theme.onInk }}>AGORA</Text>
-        <Text style={{ fontFamily: FONTS.monoMedium, fontSize: 15, color: theme.onInk }}>
+        <Text style={{ fontFamily: FONTS.semibold, fontSize: 15, color: theme.onInk }}>Agora</Text>
+        <Text style={{ fontFamily: FONTS.semibold, fontSize: 15, color: theme.onInk }}>
           {activeNow.length ? `${activeNow.length} em vigor` : warnings.length ? 'Nenhum em vigor' : 'Sem avisos'}
         </Text>
       </View>

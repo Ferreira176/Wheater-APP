@@ -75,15 +75,26 @@ export function TemperaturePage({ bundle, timeline, index }: PageProps) {
 }
 
 /** Há chuva numa hora: mm previstos (se houver) ou probabilidade alta. */
+// A probabilidade é a referência (é o número principal da página); os mm só a confirmam.
 const wetHour = (h: { precipMm?: number | null; precipProbability: number | null }) =>
-  h.precipMm != null ? h.precipMm >= 0.1 : (h.precipProbability ?? 0) >= 50;
+  (h.precipProbability ?? 0) >= 50 || (h.precipMm ?? 0) >= 0.3;
+
+/** Quantidade sem contradizer a probabilidade: 95% com 0 mm passa a "menos de 0,1 mm". */
+const rainAmount = (value: number | null | undefined, prob: number | null | undefined) =>
+  value != null && value < 0.1 && (prob ?? 0) >= 50 ? 'menos de 0,1 mm' : mm(value);
 
 /** Tipo de chuva pelo tipo de tempo do IPMA, ou pela intensidade. */
-function rainKind(type: number | null | undefined, intensity: number | null | undefined, wet: boolean): string {
-  if (!wet) return 'Sem chuva';
+function rainKind(
+  type: number | null | undefined,
+  intensity: number | null | undefined,
+  wet: boolean,
+  prob?: number | null,
+): string {
+  if (!wet) return (prob ?? 0) >= 30 ? 'Possível aguaceiro' : 'Sem chuva';
   const info = weatherType(type);
   if (info && (info.icon === 'rain' || info.icon === 'drizzle' || info.icon === 'storm' || info.icon === 'snow')) return info.short;
-  return rainIntensityName(intensity ?? 1) ?? 'Chuva';
+  const name = rainIntensityName(intensity ?? 1);
+  return name ? `Chuva ${name.toLowerCase()}` : 'Chuva';
 }
 
 export function RainPage({ bundle, timeline, index }: PageProps) {
@@ -98,8 +109,11 @@ export function RainPage({ bundle, timeline, index }: PageProps) {
         title="Chuva"
         rows={[
           { label: 'Probabilidade', value: pct(d?.precipProbability) },
-          ...(d?.precipSum != null ? [{ label: 'Quantidade', value: mm(d.precipSum) }] : []),
-          { label: 'Tipo', value: rainKind(d?.weatherType, null, (d?.precipSum ?? 0) >= 0.1 || (d?.precipProbability ?? 0) >= 50) },
+          ...(d?.precipSum != null ? [{ label: 'Quantidade', value: rainAmount(d.precipSum, d.precipProbability) }] : []),
+          {
+            label: 'Tipo',
+            value: rainKind(d?.weatherType, null, (d?.precipProbability ?? 0) >= 50 || (d?.precipSum ?? 0) >= 1, d?.precipProbability),
+          },
           { label: 'Dias com chuva', value: `${rainyDays} de ${timeline.days.length}` },
         ]}
         chart={
@@ -122,10 +136,10 @@ export function RainPage({ bundle, timeline, index }: PageProps) {
   const wet = h ? wetHour(h) : false;
   const rows: Row[] = [
     { label: 'Probabilidade', value: pct(h?.precipProbability) },
-    ...(h?.precipMm != null ? [{ label: 'Quantidade', value: mm(h.precipMm) }] : []),
-    { label: 'Tipo', value: rainKind(h?.weatherType, h?.precipIntensity, wet) },
+    ...(h?.precipMm != null ? [{ label: 'Quantidade', value: rainAmount(h.precipMm, h.precipProbability) }] : []),
+    { label: 'Tipo', value: rainKind(h?.weatherType, h?.precipIntensity, wet, h?.precipProbability) },
     { label: 'Horas de chuva', value: `${wetHours} h` },
-    { label: 'Hoje', value: todayMm != null ? `${pct(today?.precipProbability)} · ${mm(todayMm)}` : pct(today?.precipProbability) },
+    { label: 'Hoje', value: todayMm != null ? `${pct(today?.precipProbability)} · ${rainAmount(todayMm, today?.precipProbability)}` : pct(today?.precipProbability) },
   ];
   return (
     <DetailPage

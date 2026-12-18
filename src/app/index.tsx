@@ -221,35 +221,39 @@ function Dots({ count, active }: { count: number; active: number }) {
 
 function ModeToggle({ mode, onChange, disabled }: { mode: TimelineMode; onChange: (m: TimelineMode) => void; disabled: boolean }) {
   const { theme } = useSettings();
-  const week = mode === 'semana';
-  const label = (active: boolean) => ({
-    fontFamily: FONTS.monoMedium,
-    fontSize: 13,
-    letterSpacing: 2,
-    color: active ? theme.ink : theme.muted,
-  });
+  // Botão de duas opções: fica claro que são dois modos de ver a previsão.
+  const options: { key: TimelineMode; label: string }[] = [
+    { key: 'dia', label: 'Hoje' },
+    { key: 'semana', label: '7 dias' },
+  ];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 6 }}>
-      <Text style={label(!week)}>DIA</Text>
-      <Pressable
-        disabled={disabled}
-        onPress={() => onChange(week ? 'dia' : 'semana')}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: week, disabled }}
-        accessibilityLabel="Ver a semana"
-        style={{ width: 64, height: 34, borderRadius: 17, backgroundColor: theme.surface, padding: 4 }}
-      >
-        <View
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 13,
-            backgroundColor: theme.ink,
-            transform: [{ translateX: week ? 30 : 0 }],
-          }}
-        />
-      </Pressable>
-      <Text style={label(week)}>SEMANA</Text>
+    <View
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: 'row',
+        alignSelf: 'center',
+        marginTop: 6,
+        padding: 4,
+        borderRadius: 999,
+        backgroundColor: theme.surface,
+        opacity: disabled ? 0.5 : 1,
+      }}
+    >
+      {options.map((o) => {
+        const active = mode === o.key;
+        return (
+          <Pressable
+            key={o.key}
+            disabled={disabled}
+            onPress={() => onChange(o.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active, disabled }}
+            style={{ paddingHorizontal: 22, paddingVertical: 8, borderRadius: 999, backgroundColor: active ? theme.ink : 'transparent' }}
+          >
+            <Text style={{ fontFamily: FONTS.semibold, fontSize: 14, color: active ? theme.bg : theme.muted }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -267,7 +271,7 @@ function Footer({ stale, updatedAt, bundle }: { stale: boolean; updatedAt: Date 
           Sem ligação: a mostrar os últimos dados guardados.
         </Text>
       ) : null}
-      <Text style={{ fontFamily: FONTS.mono, fontSize: 11, color: theme.muted, textAlign: 'center' }} numberOfLines={1}>
+      <Text style={{ fontFamily: FONTS.body, fontSize: 12, color: theme.muted, textAlign: 'center' }} numberOfLines={1}>
         {parts.join(' · ')}
       </Text>
     </View>

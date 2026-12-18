@@ -99,7 +99,7 @@ test('o ecrã principal mostra a condição, o aviso e as páginas de detalhe', 
   expect(screen.getByText('Sol e lua')).toBeTruthy();
   expect(screen.getAllByText('Humidade').length).toBeGreaterThan(0);
   expect(screen.getByText('Nordeste')).toBeTruthy();
-  expect(screen.getByText('SEMANA')).toBeTruthy();
+  expect(screen.getByText('7 dias')).toBeTruthy();
 });
 
 test('sem ligação mostra uma mensagem para tentar outra vez', async () => {
