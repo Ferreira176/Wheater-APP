@@ -7,4 +7,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('./src/notifications/morning', () => ({
   rescheduleMorning: jest.fn(() => Promise.resolve()),
   registerMorningTask: jest.fn(() => Promise.resolve()),
+  morningStatus: jest.fn(() => Promise.resolve({ permission: true, next: null })),
+  sendTestNotification: jest.fn(() => Promise.resolve('ok')),
 }));

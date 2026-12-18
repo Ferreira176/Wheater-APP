@@ -1,8 +1,10 @@
 import Constants from 'expo-constants';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Ellipse, Rect } from 'react-native-svg';
 
+import { morningStatus, sendTestNotification } from '@/notifications/morning';
 import { useSettings } from '@/state/SettingsContext';
 import { FONTS } from '@/theme/fonts';
 import { THEME_ORDER, THEMES, type ThemeId } from '@/theme/themes';
@@ -102,6 +104,8 @@ export default function SettingsScreen() {
               </ScrollView>
             </>
           ) : null}
+          <Divider />
+          <MorningTestRow />
         </Card>
 
         {section('SOBRE')}
@@ -156,6 +160,55 @@ function ThemeCard({ id, selected, onPress }: { id: ThemeId | 'auto'; selected: 
     </Pressable>
   );
 }
+
+function MorningTestRow() {
+  const { theme, settings } = useSettings();
+  const [status, setStatus] = useState<{ permission: boolean; next: Date | null } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    morningStatus().then(setStatus).catch(() => {});
+  }, []);
+  useEffect(() => {
+    refresh();
+    const t = setTimeout(refresh, 1500);
+    return () => clearTimeout(t);
+  }, [refresh, settings.morning]);
+
+  const next = status?.next;
+  const line = !status
+    ? 'A verificar…'
+    : !status.permission
+      ? 'Sem autorização para notificações.'
+      : next
+        ? `Próxima: ${sameDay(next, new Date()) ? 'hoje' : 'amanhã'} às ${String(next.getHours()).padStart(2, '0')}:${String(next.getMinutes()).padStart(2, '0')}`
+        : settings.morning.enabled
+          ? 'Ainda não agendada (abre a app com internet).'
+          : 'Desligada.';
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', padding: 18, gap: 12 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: FONTS.semibold, fontSize: 17, color: theme.ink }}>Testar notificação</Text>
+        <Text style={{ fontFamily: FONTS.body, fontSize: 13, color: theme.muted, marginTop: 2 }}>{message ?? line}</Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          setMessage('A enviar…');
+          sendTestNotification()
+            .then(setMessage)
+            .catch(() => setMessage('Não foi possível enviar.'))
+            .finally(() => setTimeout(refresh, 2500));
+        }}
+        style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: theme.ink }}
+      >
+        <Text style={{ fontFamily: FONTS.semibold, fontSize: 14, color: theme.bg }}>Enviar</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 function Card({ children }: { children: React.ReactNode }) {
   const { theme } = useSettings();

@@ -22,6 +22,8 @@ import { buildMorningContent, nextOccurrence } from './content';
 const CHANNEL = 'morning';
 const ID_KEY = 'wheater:morning-notification-id:v1';
 const ASKED_KEY = 'wheater:morning-permission-asked:v1';
+/** O que está agendado agora: { at, title, body }. */
+const STATE_KEY = 'wheater:morning-scheduled:v1';
 export const MORNING_TASK = 'alphaweather-morning-refresh';
 
 async function morningSettings() {
@@ -61,15 +63,67 @@ const NOTIFICATION_ID = 'alphaweather-morning-summary';
 
 /** Remove todas as notificações da manhã agendadas (incluindo as antigas, com ids aleatórios). */
 async function cancelAllMorning() {
+  await AsyncStorage.removeItem(STATE_KEY);
   const old = await AsyncStorage.getItem(ID_KEY);
   if (old) await Notifications.cancelScheduledNotificationAsync(old).catch(() => {});
   await AsyncStorage.removeItem(ID_KEY);
   const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
   await Promise.all(
     scheduled
-      .filter((n) => n.identifier === NOTIFICATION_ID || (n.content.data as { kind?: string } | null)?.kind === 'morning' || n.content.title?.includes(' hoje: '))
+      .filter((n) => {
+        const kind = (n.content.data as { kind?: string } | null)?.kind;
+        if (kind === 'test') return false;
+        return n.identifier === NOTIFICATION_ID || kind === 'morning' || !!n.content.title?.includes(' hoje: ');
+      })
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
   );
+}
+
+interface ScheduledState {
+  at: string;
+  title: string;
+  body: string;
+}
+
+async function readState(): Promise<ScheduledState | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STATE_KEY);
+    return raw ? (JSON.parse(raw) as ScheduledState) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function isScheduled(): Promise<boolean> {
+  const all = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  return all.some((n) => n.identifier === NOTIFICATION_ID);
+}
+
+/** Para as Definições: autorização e quando sai a próxima notificação. */
+export async function morningStatus(): Promise<{ permission: boolean; next: Date | null }> {
+  const permission = (await Notifications.getPermissionsAsync().catch(() => null))?.granted ?? false;
+  const state = await readState();
+  const next = state && (await isScheduled()) ? new Date(state.at) : null;
+  return { permission, next };
+}
+
+/** Botão de teste: mostra já o resumo de hoje e confirma que o agendamento está feito. */
+export async function sendTestNotification(): Promise<string> {
+  if (!(await ensurePermission('always'))) return 'Sem autorização para notificações. Ativa-as nas definições do Android.';
+  const { location } = await widgetLocation();
+  const bundle = await getForecastBundle(location).catch(() => null);
+  const content = bundle ? buildMorningContent(bundle, localIsoDate(new Date())) : null;
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: content?.title ?? 'AlphaWeather',
+      body: content?.body ?? 'Notificação de teste. Sem previsão de momento.',
+      color: '#F0AE1E',
+      data: { kind: 'test' },
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 2, channelId: CHANNEL },
+  });
+  await rescheduleMorning({ ask: 'never' });
+  return 'Enviada. Deve aparecer daqui a 2 segundos.';
 }
 
 // A app e cada widget podem pedir para reagendar ao mesmo tempo: corre um de cada vez.
@@ -96,9 +150,20 @@ async function doReschedule(options: { ask?: Ask; bundle?: ForecastBundle }): Pr
     const { location } = await widgetLocation();
     const bundle =
       options.bundle && options.bundle.location.id === location.id ? options.bundle : await getForecastBundle(location);
-    const at = nextOccurrence(new Date(), settings.hour, settings.minute);
+    const now = new Date();
+    const at = nextOccurrence(now, settings.hour, settings.minute);
     const content = buildMorningContent(bundle, localIsoDate(at));
     if (!content) return;
+
+    const state = await readState();
+    const stillScheduled = state ? await isScheduled() : false;
+    if (stillScheduled && state) {
+      const prevAt = new Date(state.at);
+      // Já há uma para hoje e falta pouco (ou já passou a hora): não mexer, para não a perder.
+      if (prevAt.getTime() > now.getTime() && prevAt.getTime() - now.getTime() < 20 * 60 * 1000) return;
+      // Igual à que já está agendada: não vale a pena trocar (evita mexer no alarme a toda a hora).
+      if (prevAt.getTime() === at.getTime() && state.title === content.title && state.body === content.body) return;
+    }
 
     await cancelAllMorning();
     await Notifications.scheduleNotificationAsync({
@@ -106,6 +171,7 @@ async function doReschedule(options: { ask?: Ask; bundle?: ForecastBundle }): Pr
       content: { title: content.title, body: content.body, color: '#F0AE1E', data: { kind: 'morning' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     });
+    await AsyncStorage.setItem(STATE_KEY, JSON.stringify({ at: at.toISOString(), title: content.title, body: content.body }));
   } catch {
     // Sem rede ou sem previsão: fica a notificação que já estava agendada e tenta-se na próxima vez.
   }
